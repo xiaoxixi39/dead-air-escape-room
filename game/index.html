@@ -126,7 +126,7 @@
     width:100%;
     height:100%;
     object-fit:cover;
-    filter:brightness(.82) contrast(1.08) saturate(.85);
+    filter:brightness(1.04) contrast(1.06) saturate(.95);
   }
   .wash-cold{
     position:absolute;inset:0;pointer-events:none;
@@ -214,6 +214,22 @@
     transition:opacity .2s;
   }
   .hotspot:hover .tag,.hotspot:focus-visible .tag{opacity:1}
+  /* lock labels stay visible so the three locks read at thumbnail size */
+  #hs-cabinet .tag,#hs-fusebox .tag,#hs-door .tag{
+    opacity:1;font-size:13px;font-weight:700;letter-spacing:.18em;
+    color:#ffd98a;border:2px solid rgba(255,179,71,.85);
+    box-shadow:0 0 14px rgba(255,140,26,.45);
+  }
+  #hs-cabinet,#hs-fusebox,#hs-door{
+    border:2px solid rgba(255,179,71,.55);
+    box-shadow:inset 0 0 18px rgba(255,140,26,.12);
+  }
+  #locks-hud{
+    position:absolute;top:14px;right:16px;z-index:8;
+    font-size:20px;font-weight:800;letter-spacing:.22em;color:#ffd98a;
+    background:rgba(8,6,4,.88);border:2px solid rgba(255,179,71,.8);
+    padding:8px 16px;pointer-events:none;
+  }
   .hotspot.done{cursor:default}
   .hotspot.done:hover{border-color:transparent;background:transparent;box-shadow:none}
 
@@ -963,6 +979,7 @@
     <div class="wash-warm"></div>
 
     <div id="onair" aria-hidden="true">ON AIR</div>
+    <div id="locks-hud" aria-label="Locks opened">LOCKS 0 / 3</div>
 
     <!-- clue: clock = 3 -->
     <button class="hotspot" id="hs-clock" type="button" aria-label="Wall clock">
@@ -1003,7 +1020,7 @@
       <span class="cabinet-body"></span>
       <span class="cabinet-door"></span>
       <span class="cabinet-lock"></span>
-      <span class="tag">Tape Cabinet</span>
+      <span class="tag">CABINET LOCK</span>
     </button>
 
     <!-- fuse box: restore power -->
@@ -1015,7 +1032,7 @@
       <span class="spark s1"></span>
       <span class="spark s2"></span>
       <span class="spark s3"></span>
-      <span class="tag">Fuse Box</span>
+      <span class="tag">MAIN FUSE</span>
     </button>
 
     <!-- clue: level meter = 6 (once powered) -->
@@ -1048,7 +1065,7 @@
         <span class="door-keypad-dot"></span>
         <span class="light-under-door"></span>
       </span>
-      <span class="tag">Exit Door</span>
+      <span class="tag">DOOR KEYPAD</span>
     </button>
 
     <div class="vignette"></div>
@@ -1108,11 +1125,14 @@
   </div>
 </div>
 
+<script src="clue-chain.js"></script>
+<script src="locks.js"></script>
+<script src="inventory-items.js"></script>
 <script>
 (function(){
   "use strict";
 
-  var CODE = "3619";
+  var CODE = window.DEAD_AIR_CODE;
 
   var state = {
     hasKey: false,
@@ -1127,14 +1147,7 @@
     attempts: 0
   };
 
-  var ITEMS = [
-    { id:"key",  name:"Brass Key",   img:"item-key.jpg",  flag:"hasKey",
-      blurb:"A heavy <strong>Brass Key</strong>, warm from the lamplight. It smells faintly of dust and old electricity." },
-    { id:"fuse", name:"Glass Fuse",  img:"item-fuse.jpg", flag:"hasFuse",
-      blurb:"A <strong>Glass Fuse</strong>. The filament inside is intact — this one still has a song left in it." },
-    { id:"tape", name:"Master Tape", img:"item-tape.jpg", flag:"hasTape",
-      blurb:"The <strong>Master Tape</strong>. Someone scrawled on the label: <em>&lsquo;FINAL BROADCAST — DO NOT AIR.&rsquo;</em>" }
-  ];
+  var ITEMS = window.DEAD_AIR_ITEMS;
 
   function $(id){ return document.getElementById(id); }
 
@@ -1273,6 +1286,7 @@
     $("hs-fusebox").classList.toggle("done", state.powered);
     needle.style.transform =
       "translateX(-50%) rotate(" + (state.powered ? 14 : -70) + "deg)";
+    $("locks-hud").textContent = window.deadAirLocksHudText(state);
     renderInventory();
     refreshObjective();
   }
@@ -1510,10 +1524,9 @@
     var shot = params.get("shot");
     if (!shot) return false;
 
-    if (shot === "room"){
-      return false; /* pristine opening frame */
-    }
-    if (shot === "powered" || shot === "keypad" || shot === "ending"){
+    if (shot === "room" || shot === "powered" || shot === "keypad" || shot === "ending"){
+      /* cover frame is mid-game: items carried, 2 of 3 locks open, ON AIR lit,
+         all four digit clues (clock, meter, gold record, neon) in one frame */
       state.hasKey = true;
       state.cabinetOpen = true;
       state.hasFuse = true;
