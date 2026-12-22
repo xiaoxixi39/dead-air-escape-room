@@ -1,0 +1,2918 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>DEAD AIR — W-NUL 88.3 FM · Studio B</title>
+<style>
+  :root {
+    --bg-void: #04070d;
+    --ink: #eef2f7;
+    --ink-dim: #9aa7b8;
+    --amber: #ffb84d;
+    --amber-soft: #ffe0a3;
+    --amber-deep: #b86614;
+    --crimson: #ff243c;
+    --crimson-dim: #54141d;
+    --neon: #42e6ff;
+    --emerald: #3be0a4;
+    --brass: #d9a84f;
+    --brass-line: rgba(217, 168, 79, 0.42);
+    --panel-bg: rgba(9, 13, 21, 0.88);
+    --ui-font: "SF Pro Display", "Segoe UI", "Helvetica Neue", system-ui, -apple-system, sans-serif;
+    --mono-font: "SF Mono", "JetBrains Mono", Menlo, Consolas, "Courier New", monospace;
+    --serif-font: Georgia, "Palatino Linotype", "Book Antiqua", "Times New Roman", serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 50% 42%, #0c1424 0%, #05080f 65%, #020306 100%);
+    color: var(--ink);
+    font-family: var(--ui-font);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  body {
+    display: grid;
+    place-items: center;
+  }
+
+  #stage {
+    position: relative;
+    width: min(100vw, calc(100vh * 16 / 9));
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: #05070c url('bg.jpg') center/cover no-repeat;
+    box-shadow: 0 32px 110px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(217, 168, 79, 0.22);
+    container-type: inline-size;
+  }
+
+  #room {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    opacity: 0.60;
+    filter: saturate(1.05) contrast(1.06);
+  }
+  @keyframes horrorFlicker { 0%,100%{opacity:.60} 92%{opacity:.60} 93%{opacity:.46} 94%{opacity:.63} 96%{opacity:.52} 97%{opacity:.60} }
+  #room { animation: horrorFlicker 7s infinite; }
+  .slot img { width:40px; height:32px; flex:none; object-fit:cover; border-radius:6px; box-shadow:0 0 0 1px rgba(217,168,79,.35), 0 4px 14px rgba(0,0,0,.7); }
+
+  /* Subtle vignette & film finish */
+  #vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 38%, rgba(0,0,0,0.72) 100%),
+      repeating-linear-gradient(
+        to bottom,
+        rgba(255,255,255,0.012) 0px,
+        rgba(255,255,255,0.012) 1px,
+        rgba(0,0,0,0) 2px,
+        rgba(0,0,0,0) 4px
+      );
+    z-index: 4;
+  }
+
+  /* SVG state-driven transitions */
+  .power-on-only { opacity: 0; transition: opacity 0.65s ease; }
+  body[data-power="true"] .power-on-only { opacity: 1; }
+  .power-off-only { opacity: 1; transition: opacity 0.55s ease; }
+  body[data-power="true"] .power-off-only { opacity: 0; }
+
+  /* ON AIR sign states: off when unpowered OR escaped */
+  #onAirGlowGroup { opacity: 0; transition: opacity 0.7s ease; }
+  #onAirFace { fill: #281016; transition: fill 0.5s ease; }
+  #onAirText { fill: #5e242c; transition: fill 0.5s ease; }
+  body[data-power="true"]:not([data-escaped="true"]) #onAirGlowGroup { opacity: 1; }
+  body[data-power="true"]:not([data-escaped="true"]) #onAirFace { fill: #a80f23; filter: drop-shadow(0 0 12px rgba(255, 36, 60, 0.75)); }
+  body[data-power="true"]:not([data-escaped="true"]) #onAirText { fill: #fff5f7; filter: url(#crimsonTextGlow); }
+
+  /* Breaker LED */
+  #breakerLed { fill: #e04747; transition: fill 0.4s ease; }
+  body[data-power="true"] #breakerLed { fill: #3be0a4; filter: url(#emeraldGlow); }
+
+  /* Door keypad LED indicator */
+  #wallKeypadLed { fill: #ff604f; transition: fill 0.4s ease; }
+  body[data-escaped="true"] #wallKeypadLed { fill: #3be0a4; filter: url(#emeraldGlow); }
+
+  /* Banker's lamp key visibility */
+  #hangingKeyGroup { transition: opacity 0.35s ease, transform 0.35s ease; transform-origin: 626px 464px; }
+  body[data-has-key="true"] #hangingKeyGroup { opacity: 0; pointer-events: none; transform: translateY(10px) scale(0.8); }
+
+  /* Cabinet open states */
+  #cabinetDoorLeft {
+    transform-origin: 866px 662px;
+    transition: transform 0.65s cubic-bezier(0.22, 0.85, 0.25, 1);
+  }
+  #cabinetDoorRight {
+    transform-origin: 1076px 662px;
+    transition: transform 0.65s cubic-bezier(0.22, 0.85, 0.25, 1);
+  }
+  #cabinetPadlock { transition: transform 0.45s ease, opacity 0.45s ease; transform-origin: 971px 652px; }
+  #cabinetInteriorLoot { opacity: 0; transition: opacity 0.4s ease; }
+  body[data-cabinet="true"] #cabinetDoorLeft { transform: scaleX(0.22); }
+  body[data-cabinet="true"] #cabinetDoorRight { transform: scaleX(0.22); }
+  body[data-cabinet="true"] #cabinetPadlock { opacity: 0; transform: translateY(16px) rotate(18deg); }
+  body[data-cabinet="true"] #cabinetInteriorLoot { opacity: 1; }
+
+  /* VU needle rotation: 0 at -48deg, 6 at +34deg */
+  #vuNeedle {
+    transform-origin: 825px 464px;
+    transform: rotate(-48deg);
+    transition: transform 0.72s cubic-bezier(0.18, 1.35, 0.42, 1);
+  }
+  body[data-power="true"] #vuNeedle {
+    transform: rotate(34deg);
+    animation: needleJitter 2.4s ease-in-out infinite 0.75s;
+  }
+  body[data-escaped="true"] #vuNeedle {
+    animation: none;
+    transform: rotate(-48deg);
+  }
+  @keyframes needleJitter {
+    0%, 100% { transform: rotate(34deg); }
+    24% { transform: rotate(32.8deg); }
+    52% { transform: rotate(35.1deg); }
+    76% { transform: rotate(33.4deg); }
+  }
+
+  /* Tape deck reels */
+  #deckTapeLoaded { opacity: 0; transition: opacity 0.4s ease; }
+  body[data-tape-loaded="true"] #deckTapeLoaded { opacity: 1; }
+  #reelLeftSpin, #reelRightSpin { transform-box: fill-box; transform-origin: center; }
+  body[data-tape-loaded="true"][data-power="true"]:not([data-escaped="true"]) #reelLeftSpin,
+  body[data-tape-loaded="true"][data-power="true"]:not([data-escaped="true"]) #reelRightSpin {
+    animation: spinReel 5.2s linear infinite;
+  }
+  @keyframes spinReel {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  /* Door swing open on escape */
+  #doorLeafGroup {
+    transform-origin: 1212px 426px;
+    transition: transform 1.25s cubic-bezier(0.2, 0.75, 0.25, 1), opacity 0.6s ease;
+  }
+  body[data-escaped="true"] #doorLeafGroup {
+    transform: translateX(0px) scaleX(0.21) skewY(-8deg);
+    filter: brightness(0.72);
+  }
+  #corridorSpill { opacity: 0; transition: opacity 1.1s ease 0.25s; }
+  body[data-escaped="true"] #corridorSpill { opacity: 1; }
+
+  /* Subtle ambient animations */
+  @keyframes neonFlicker {
+    0%, 19%, 21%, 54%, 56%, 100% { opacity: 1; }
+    20% { opacity: 0.45; }
+    55% { opacity: 0.78; }
+    83% { opacity: 0.92; }
+  }
+  #neonNineGroup { animation: neonFlicker 6.5s linear infinite; }
+
+  @keyframes beaconBlink {
+    0%, 44%, 100% { opacity: 0.16; }
+    50%, 60% { opacity: 0.95; }
+  }
+  .beacon { animation: beaconBlink 3.8s ease-in-out infinite; }
+
+  @keyframes keyGlint {
+    0%, 100% { opacity: 0.45; transform: scale(0.95); }
+    50% { opacity: 1; transform: scale(1.18); }
+  }
+  #keyGlintDot { transform-box: fill-box; transform-origin: center; animation: keyGlint 2.6s ease-in-out infinite; }
+
+  @keyframes lampBreathe {
+    0%, 100% { opacity: 0.94; }
+    50% { opacity: 1; }
+  }
+  #lampCone { animation: lampBreathe 4.8s ease-in-out infinite; }
+
+  @keyframes rainFall {
+    from { transform: translate(0, 0); }
+    to { transform: translate(-24px, 84px); }
+  }
+  .rain-layer-a { animation: rainFall 1.35s linear infinite; }
+  .rain-layer-b { animation: rainFall 2.05s linear infinite; opacity: 0.55; }
+
+  @keyframes onAirPulse {
+    0%, 100% { opacity: 0.92; }
+    50% { opacity: 1; }
+  }
+  body[data-power="true"]:not([data-escaped="true"]) #onAirGlowGroup {
+    animation: onAirPulse 3.2s ease-in-out infinite;
+  }
+
+  /* Hotspots */
+  .hotspot {
+    cursor: pointer;
+    outline: none;
+  }
+  .hotspot .hit { fill: transparent; pointer-events: all; }
+  .hotspot .hl {
+    transition: filter 0.18s ease, opacity 0.18s ease;
+  }
+  .hotspot:hover .hl,
+  .hotspot:focus-visible .hl {
+    filter: drop-shadow(0 0 8px rgba(255, 206, 118, 0.85)) brightness(1.12);
+  }
+  .hotspot:focus-visible .hit {
+    stroke: var(--amber);
+    stroke-width: 2.5;
+    stroke-dasharray: 8 6;
+  }
+
+  /* When an item is selected, gently pulse compatible-looking interactables without spoiling */
+  body[data-selected-item="true"] .hotspot.use-target:hover .hl {
+    filter: drop-shadow(0 0 11px rgba(59, 224, 164, 0.95)) brightness(1.15);
+  }
+
+  /* Static screenshot mode disables mid-flicker variation for crisp deterministic shots */
+  body[data-static="true"] * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* Reduced motion accessibility */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+
+  /* Top HUD */
+  #hud {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 6.2%;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2.1%;
+    background: linear-gradient(180deg, rgba(6, 10, 17, 0.92) 0%, rgba(6, 10, 17, 0.62) 72%, rgba(6, 10, 17, 0) 100%);
+    z-index: 12;
+    pointer-events: none;
+  }
+  #hud > * { pointer-events: auto; }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75em;
+  }
+  .brand-title {
+    font-family: var(--mono-font);
+    font-weight: 800;
+    font-size: clamp(14px, 1.45cqi, 24px);
+    letter-spacing: 0.22em;
+    color: #f6efe2;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
+  }
+  .brand-sub {
+    font-family: var(--mono-font);
+    font-size: clamp(10px, 0.82cqi, 13px);
+    letter-spacing: 0.14em;
+    color: var(--amber);
+    opacity: 0.88;
+  }
+
+  #progressCluster {
+    display: flex;
+    align-items: center;
+    gap: clamp(8px, 0.9cqi, 16px);
+    padding: 0.35em 0.9em;
+    border-radius: 999px;
+    background: rgba(8, 12, 20, 0.72);
+    border: 1px solid rgba(217, 168, 79, 0.34);
+    backdrop-filter: blur(8px);
+  }
+  #locksCounter {
+    font-family: var(--mono-font);
+    font-size: clamp(10px, 0.82cqi, 13px);
+    letter-spacing: 0.12em;
+    color: var(--amber-soft);
+    white-space: nowrap;
+  }
+  .pip-row { display: flex; align-items: center; gap: 0.5em; }
+  .pip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32em;
+    font-family: var(--mono-font);
+    font-size: clamp(9px, 0.72cqi, 12px);
+    letter-spacing: 0.08em;
+    color: #8f9cad;
+  }
+  .pip .dot {
+    width: 0.72em;
+    height: 0.72em;
+    border-radius: 50%;
+    border: 1.5px solid #6b7a8d;
+    background: transparent;
+    transition: all 0.35s ease;
+  }
+  .pip.done { color: var(--emerald); }
+  .pip.done .dot {
+    background: var(--emerald);
+    border-color: var(--emerald);
+    box-shadow: 0 0 8px rgba(59, 224, 164, 0.65);
+  }
+
+  .hud-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+  }
+  #timer {
+    font-family: var(--mono-font);
+    font-size: clamp(11px, 0.88cqi, 14px);
+    letter-spacing: 0.1em;
+    color: #c9d4e3;
+    padding: 0 0.55em;
+    min-width: 4.4em;
+    text-align: center;
+  }
+  .hud-btn {
+    appearance: none;
+    background: rgba(11, 16, 26, 0.78);
+    border: 1px solid rgba(217, 168, 79, 0.36);
+    color: #eadcc2;
+    font-family: var(--mono-font);
+    font-size: clamp(10px, 0.76cqi, 12px);
+    letter-spacing: 0.1em;
+    padding: 0.44em 0.8em;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+  }
+  .hud-btn:hover {
+    border-color: var(--amber);
+    background: rgba(34, 27, 19, 0.9);
+    color: #fff3d6;
+  }
+  .hud-btn.muted { opacity: 0.65; }
+
+  /* Floating hover label */
+  #hoverLabel {
+    position: absolute;
+    pointer-events: none;
+    z-index: 15;
+    padding: 0.34em 0.75em;
+    background: rgba(7, 11, 18, 0.9);
+    border: 1px solid rgba(255, 196, 102, 0.65);
+    border-radius: 5px;
+    color: #ffe9be;
+    font-family: var(--mono-font);
+    font-size: clamp(10px, 0.8cqi, 13px);
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+    transform: translate(-50%, -125%);
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+  #hoverLabel.show { opacity: 1; }
+
+  /* Bottom narration + inventory dock */
+  #bottomDock {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 0 2.5% 1.35%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.62cqi;
+    pointer-events: none;
+    z-index: 14;
+    background: linear-gradient(0deg, rgba(4, 6, 11, 0.92) 0%, rgba(4, 6, 11, 0.56) 65%, rgba(4, 6, 11, 0) 100%);
+  }
+
+  #narration {
+    pointer-events: auto;
+    max-width: 78%;
+    min-height: 2.35em;
+    padding: 0.42em 1.2em;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: rgba(7, 10, 17, 0.84);
+    border: 1px solid rgba(217, 168, 79, 0.28);
+    border-radius: 8px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5);
+  }
+  #narrationText {
+    font-family: var(--serif-font);
+    font-size: clamp(11px, 0.96cqi, 15.5px);
+    line-height: 1.38;
+    color: #f2eadc;
+  }
+  #narrationHint {
+    font-family: var(--mono-font);
+    font-size: clamp(9px, 0.72cqi, 11.5px);
+    letter-spacing: 0.08em;
+    color: var(--amber);
+    margin-top: 0.16em;
+  }
+  #narrationHint:empty { display: none; }
+  #narration.pulse { animation: narrPulse 0.35s ease; }
+  @keyframes narrPulse {
+    0% { border-color: rgba(255, 196, 102, 0.92); background: rgba(24, 21, 16, 0.92); }
+    100% { border-color: rgba(217, 168, 79, 0.28); background: rgba(7, 10, 17, 0.84); }
+  }
+
+  #inventory {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: clamp(8px, 0.85cqi, 14px);
+    padding: clamp(6px, 0.55cqi, 9px) clamp(10px, 1cqi, 16px);
+    background: rgba(8, 12, 20, 0.88);
+    border: 1px solid var(--brass-line);
+    border-radius: 12px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 224, 163, 0.08);
+  }
+  .inv-label {
+    font-family: var(--mono-font);
+    font-size: clamp(9px, 0.7cqi, 11px);
+    letter-spacing: 0.18em;
+    color: #8b99ab;
+    padding-right: 0.5em;
+    border-right: 1px solid rgba(255, 255, 255, 0.1);
+    text-transform: uppercase;
+  }
+  .slot {
+    position: relative;
+    width: clamp(96px, 10.6cqi, 170px);
+    height: clamp(44px, 3.85cqi, 62px);
+    display: flex;
+    align-items: center;
+    gap: 0.55em;
+    padding: 0 0.7em;
+    border-radius: 8px;
+    border: 1px dashed rgba(155, 170, 190, 0.22);
+    background: rgba(16, 22, 34, 0.55);
+    color: #6b788b;
+    font-family: var(--mono-font);
+    font-size: clamp(9.5px, 0.76cqi, 12.5px);
+    letter-spacing: 0.06em;
+    cursor: default;
+    transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  }
+  .slot.filled {
+    border-style: solid;
+    border-color: rgba(217, 168, 79, 0.42);
+    background: linear-gradient(145deg, #1d2636 0%, #101622 100%);
+    color: #f3e4c3;
+    cursor: pointer;
+  }
+  .slot.filled:hover {
+    border-color: var(--amber);
+    background: linear-gradient(145deg, #272b36 0%, #151822 100%);
+  }
+  .slot.selected {
+    border-color: var(--amber);
+    background: linear-gradient(145deg, #3a2a16 0%, #1b1510 100%);
+    transform: translateY(-4px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65), 0 0 0 2px rgba(255, 184, 77, 0.45);
+    color: #fff2cf;
+  }
+  .slot.used {
+    border-style: solid;
+    border-color: rgba(59, 224, 164, 0.28);
+    background: rgba(10, 22, 22, 0.48);
+    color: #699b8b;
+    cursor: default;
+    opacity: 0.68;
+  }
+  .slot svg {
+    width: clamp(22px, 2.2cqi, 34px);
+    height: clamp(22px, 2.2cqi, 34px);
+    flex-shrink: 0;
+  }
+  .slot-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.18;
+    min-width: 0;
+  }
+  .slot-name {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .slot-tag {
+    font-size: 0.78em;
+    letter-spacing: 0.1em;
+    color: var(--amber);
+    opacity: 0.85;
+  }
+  .slot.used .slot-tag { color: var(--emerald); }
+
+  /* Modals */
+  .modal {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: grid;
+    place-items: center;
+    padding: 3%;
+    background: rgba(3, 6, 12, 0.34);
+    backdrop-filter: blur(1px);
+  }
+  .modal.dock-bottom-left {
+    justify-items: start;
+    align-items: end;
+    padding-left: 2.6%;
+    padding-bottom: 11.4%;
+    background: linear-gradient(125deg, rgba(4, 7, 13, 0.16) 0%, rgba(4, 7, 13, 0.02) 60%);
+    backdrop-filter: none;
+    pointer-events: none;
+  }
+  .modal.dock-bottom-left .card {
+    pointer-events: auto;
+    width: min(468px, 40%);
+    padding: clamp(13px, 1.45cqi, 21px);
+    background: linear-gradient(160deg, rgba(13, 18, 28, 0.94) 0%, rgba(8, 11, 18, 0.96) 100%);
+  }
+  .hidden { display: none !important; }
+
+  .card {
+    position: relative;
+    width: min(560px, 84%);
+    max-height: 82%;
+    overflow: auto;
+    padding: clamp(18px, 2.4cqi, 34px);
+    border-radius: 14px;
+    background: linear-gradient(160deg, #161d2b 0%, #0b0f18 100%);
+    border: 1px solid rgba(217, 168, 79, 0.55);
+    box-shadow: 0 32px 90px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 224, 163, 0.14);
+    text-align: center;
+    color: var(--ink);
+  }
+  .card-eyebrow {
+    font-family: var(--mono-font);
+    font-size: clamp(10px, 0.8cqi, 12px);
+    letter-spacing: 0.24em;
+    color: var(--amber);
+    text-transform: uppercase;
+    margin-bottom: 0.6em;
+  }
+  .card-title {
+    margin: 0 0 0.5em;
+    font-family: var(--mono-font);
+    font-size: clamp(18px, 2.1cqi, 32px);
+    letter-spacing: 0.16em;
+    color: #fff6e6;
+  }
+  .card-body {
+    margin: 0.55em auto;
+    max-width: 48ch;
+    font-family: var(--serif-font);
+    font-size: clamp(12.5px, 1.08cqi, 17px);
+    line-height: 1.58;
+    color: #d9e0ea;
+  }
+  .card-body.quote {
+    font-style: italic;
+    color: #ffe8ba;
+    padding: 0.65em 1em;
+    background: rgba(255, 184, 77, 0.06);
+    border-left: 2px solid var(--amber);
+    border-right: 2px solid var(--amber);
+    border-radius: 4px;
+  }
+  .card-visual {
+    margin: 0.9em auto;
+    max-width: 380px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #080d16;
+  }
+  .card-visual svg { display: block; width: 100%; height: auto; }
+
+  .clue-sequence {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45em;
+    margin: 0.95em auto 0.55em;
+    flex-wrap: wrap;
+  }
+  .clue-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    padding: 0.4em 0.7em;
+    border-radius: 6px;
+    background: rgba(255, 184, 77, 0.09);
+    border: 1px solid rgba(217, 168, 79, 0.35);
+    font-family: var(--mono-font);
+    font-size: clamp(9.5px, 0.76cqi, 12px);
+    color: #ffe5b3;
+    letter-spacing: 0.05em;
+  }
+  .clue-arrow {
+    color: var(--amber);
+    font-family: var(--mono-font);
+    font-weight: 700;
+  }
+
+  .btn-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.8em;
+    margin-top: 1.2em;
+    flex-wrap: wrap;
+  }
+  .btn {
+    appearance: none;
+    padding: 0.65em 1.5em;
+    border-radius: 7px;
+    border: 1px solid rgba(217, 168, 79, 0.55);
+    background: rgba(255, 184, 77, 0.1);
+    color: #ffe9be;
+    font-family: var(--mono-font);
+    font-size: clamp(11px, 0.86cqi, 13.5px);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .btn:hover {
+    background: rgba(255, 184, 77, 0.22);
+    border-color: var(--amber);
+    color: #fff;
+  }
+  .btn.primary {
+    background: linear-gradient(180deg, #df9c35 0%, #a96714 100%);
+    color: #0b0e14;
+    font-weight: 700;
+    border-color: #ffd380;
+    box-shadow: 0 6px 20px rgba(217, 138, 30, 0.3);
+  }
+  .btn.primary:hover {
+    background: linear-gradient(180deg, #f2b44e 0%, #bd781c 100%);
+    color: #05070b;
+  }
+  .btn.emerald {
+    background: linear-gradient(180deg, #3be0a4 0%, #1d9a70 100%);
+    color: #061410;
+    border-color: #7ef2c8;
+    font-weight: 700;
+  }
+
+  /* Opening Overlay */
+  #openingModal {
+    background: linear-gradient(180deg, rgba(4, 7, 13, 0.34) 0%, rgba(4, 7, 13, 0.54) 100%);
+    backdrop-filter: blur(1.5px);
+  }
+  #openingModal .card {
+    width: min(640px, 86%);
+    border-color: rgba(255, 36, 60, 0.48);
+    background: linear-gradient(165deg, rgba(11, 16, 26, 0.92) 0%, rgba(6, 9, 15, 0.95) 100%);
+  }
+  #openTitle {
+    white-space: nowrap;
+    font-size: clamp(16px, 1.72cqi, 26px);
+    letter-spacing: 0.12em;
+  }
+  .on-air-pill {
+    display: inline-block;
+    padding: 0.25em 0.85em;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 36, 60, 0.6);
+    background: rgba(255, 36, 60, 0.14);
+    color: #ff7b8a;
+    font-family: var(--mono-font);
+    font-size: clamp(10px, 0.76cqi, 12px);
+    letter-spacing: 0.24em;
+    margin-bottom: 0.8em;
+  }
+
+  /* Keypad Modal */
+  #keypadModal {
+    justify-items: start;
+    align-items: center;
+    padding-left: 7.5%;
+    background: linear-gradient(90deg, rgba(3, 6, 12, 0.48) 0%, rgba(3, 6, 12, 0.16) 52%, rgba(3, 6, 12, 0.04) 100%);
+    backdrop-filter: none;
+  }
+  #keypadModal .card {
+    width: min(372px, 68%);
+    padding: clamp(14px, 1.8cqi, 24px);
+    border-color: rgba(217, 168, 79, 0.65);
+    background: linear-gradient(170deg, rgba(22, 29, 41, 0.95) 0%, rgba(11, 16, 24, 0.97) 100%);
+  }
+  .keypad-leds {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    margin: 0.5em 0 0.7em;
+  }
+  .kp-led {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #1a212e;
+    border: 1.5px solid #48566b;
+    transition: all 0.18s ease;
+  }
+  .kp-led.filled { background: var(--amber); border-color: #ffe2a4; box-shadow: 0 0 10px rgba(255, 184, 77, 0.75); }
+  .kp-led.err { background: var(--crimson); border-color: #ff98a4; box-shadow: 0 0 12px rgba(255, 36, 60, 0.9); }
+  .kp-led.ok { background: var(--emerald); border-color: #a6ffe0; box-shadow: 0 0 14px rgba(59, 224, 164, 0.95); }
+
+  #keypadDisplay {
+    height: clamp(50px, 4.6cqi, 70px);
+    margin: 0.45em 0 0.85em;
+    display: grid;
+    place-items: center;
+    border-radius: 9px;
+    background: #060d10;
+    border: 1px solid rgba(59, 224, 164, 0.25);
+    box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.92);
+    font-family: var(--mono-font);
+    font-weight: 700;
+    font-size: clamp(24px, 2.7cqi, 40px);
+    letter-spacing: 0.42em;
+    padding-left: 0.42em;
+    color: var(--emerald);
+  }
+  #keypadDisplay.error {
+    color: var(--crimson);
+    border-color: rgba(255, 36, 60, 0.55);
+  }
+  #keypadGrid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: clamp(7px, 0.65cqi, 10px);
+  }
+  .kp-btn {
+    height: clamp(42px, 3.85cqi, 58px);
+    border-radius: 8px;
+    border: 1px solid rgba(217, 168, 79, 0.36);
+    background: linear-gradient(180deg, #273142 0%, #161d29 100%);
+    color: #f3e6ca;
+    font-family: var(--mono-font);
+    font-size: clamp(16px, 1.45cqi, 22px);
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 3px 0 rgba(0, 0, 0, 0.65);
+    transition: transform 0.08s ease, background 0.14s ease, border-color 0.14s ease;
+  }
+  .kp-btn:hover {
+    border-color: var(--amber);
+    background: linear-gradient(180deg, #333e50 0%, #1f2736 100%);
+  }
+  .kp-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.65); }
+  .kp-btn.fn { font-size: clamp(12px, 1cqi, 15px); color: var(--amber-soft); letter-spacing: 0.08em; }
+  #keypadMsg {
+    min-height: 1.5em;
+    margin-top: 0.7em;
+    font-family: var(--serif-font);
+    font-size: clamp(11px, 0.88cqi, 13.5px);
+    color: #b7c3d3;
+  }
+  #keypadMsg.err { color: #ff7f8f; }
+  #keypadMsg.ok { color: var(--emerald); }
+  .shake { animation: shake 0.38s ease; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-10px); }
+    40% { transform: translateX(9px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(4px); }
+  }
+
+  /* Ending Modal */
+  #endingModal {
+    justify-items: start;
+    align-items: center;
+    padding-left: 4%;
+    background: linear-gradient(90deg, rgba(4, 7, 13, 0.68) 0%, rgba(4, 7, 13, 0.28) 54%, rgba(4, 7, 13, 0.04) 100%);
+    backdrop-filter: none;
+  }
+  #endingModal .card {
+    width: min(560px, 48%);
+    border-color: rgba(59, 224, 164, 0.55);
+    background: linear-gradient(165deg, rgba(11, 17, 25, 0.94) 0%, rgba(6, 9, 14, 0.96) 100%);
+  }
+  .signal-lost {
+    margin-top: 1em;
+    font-family: var(--mono-font);
+    font-weight: 700;
+    font-size: clamp(13px, 1.25cqi, 19px);
+    letter-spacing: 0.28em;
+    color: #9ba8ba;
+  }
+  .stats-row {
+    display: flex;
+    justify-content: center;
+    gap: 1.6em;
+    margin: 1em auto 0.2em;
+    padding: 0.65em 1.2em;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-family: var(--mono-font);
+    font-size: clamp(10px, 0.82cqi, 13px);
+    color: var(--amber-soft);
+    letter-spacing: 0.1em;
+  }
+  .stats-row span b { color: var(--emerald); }
+
+  /* Waveform equalizer in tape modal */
+  .eq-bars {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 4px;
+    height: 26px;
+    margin: 0.6em auto 0.2em;
+  }
+  .eq-bar {
+    width: 5px;
+    border-radius: 2px;
+    background: var(--amber);
+    animation: eqMove 0.9s ease-in-out infinite alternate;
+  }
+  .eq-bar:nth-child(2) { animation-delay: 0.18s; }
+  .eq-bar:nth-child(3) { animation-delay: 0.35s; }
+  .eq-bar:nth-child(4) { animation-delay: 0.12s; }
+  .eq-bar:nth-child(5) { animation-delay: 0.42s; }
+  .eq-bar:nth-child(6) { animation-delay: 0.26s; }
+  .eq-bar:nth-child(7) { animation-delay: 0.08s; }
+  @keyframes eqMove {
+    from { height: 5px; opacity: 0.55; }
+    to { height: 24px; opacity: 1; }
+  }
+</style>
+</head>
+<body data-power="false" data-cabinet="false" data-has-key="false" data-tape-loaded="false" data-escaped="false" data-selected-item="false">
+
+<main id="stage" role="application" aria-label="DEAD AIR — W-NUL 88.3 FM Studio B Escape Room">
+
+  <!-- Inline SVG Symbol Sprite for Inventory -->
+  <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+    <defs>
+      <symbol id="ico-key" viewBox="0 0 64 64">
+        <circle cx="19" cy="32" r="11" fill="none" stroke="#f0be60" stroke-width="5.5"/>
+        <circle cx="19" cy="32" r="4" fill="#3a240e"/>
+        <path d="M30 32 H56 M46 32 V42 M54 32 V45" stroke="#f0be60" stroke-width="5.5" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="ico-fuse" viewBox="0 0 64 64">
+        <rect x="8" y="21" width="12" height="22" rx="2" fill="#d9a84f" stroke="#ffe5a3" stroke-width="1.5"/>
+        <rect x="44" y="21" width="12" height="22" rx="2" fill="#d9a84f" stroke="#ffe5a3" stroke-width="1.5"/>
+        <rect x="20" y="23" width="24" height="18" fill="rgba(165,235,255,0.28)" stroke="#9ae6ff" stroke-width="2"/>
+        <path d="M20 32 L28 28 L36 36 L44 32" fill="none" stroke="#fff3c4" stroke-width="2.6" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="ico-tape" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="24" fill="#2c3544" stroke="#d9a84f" stroke-width="2.2"/>
+        <circle cx="32" cy="32" r="18" fill="#1b1512" stroke="#5a3921" stroke-width="2"/>
+        <circle cx="32" cy="32" r="7" fill="#c9d2df"/>
+        <path d="M32 10 L35 20 H29 Z M52 43 L42 39 L45 34 Z M12 43 L19 34 L22 39 Z" fill="#0d121a"/>
+        <circle cx="32" cy="32" r="2.6" fill="#0d121a"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- Main Single-Frame Studio Broadcast Room SVG (1600 x 900) -->
+  <svg id="room" viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Late-night broadcast booth, W-NUL 88.3 FM Studio B">
+    <defs>
+      <!-- Sky & City -->
+      <linearGradient id="nightSky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#040b18"/>
+        <stop offset="48%" stop-color="#0a1c38"/>
+        <stop offset="100%" stop-color="#173259"/>
+      </linearGradient>
+      <linearGradient id="rainGlassTint" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#65b8ff" stop-opacity="0.14"/>
+        <stop offset="55%" stop-color="#132c52" stop-opacity="0.06"/>
+        <stop offset="100%" stop-color="#42e6ff" stop-opacity="0.11"/>
+      </linearGradient>
+      <radialGradient id="neonHalo" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#5cf0ff" stop-opacity="0.72"/>
+        <stop offset="40%" stop-color="#1cbbe8" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="#1cbbe8" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="windowSpill" x1="0" y1="0" x2="1" y2="0.45">
+        <stop offset="0%" stop-color="#429eff" stop-opacity="0.22"/>
+        <stop offset="55%" stop-color="#225b99" stop-opacity="0.08"/>
+        <stop offset="100%" stop-color="#132c52" stop-opacity="0"/>
+      </linearGradient>
+
+      <!-- Studio Walls & Floor -->
+      <linearGradient id="backWallGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#141e2e"/>
+        <stop offset="52%" stop-color="#101826"/>
+        <stop offset="100%" stop-color="#0c121c"/>
+      </linearGradient>
+      <linearGradient id="leftWallGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#0a1322"/>
+        <stop offset="100%" stop-color="#152136"/>
+      </linearGradient>
+      <linearGradient id="ceilingGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#070a11"/>
+        <stop offset="100%" stop-color="#121a28"/>
+      </linearGradient>
+      <linearGradient id="floorGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#181312"/>
+        <stop offset="52%" stop-color="#221916"/>
+        <stop offset="100%" stop-color="#120d0b"/>
+      </linearGradient>
+      <linearGradient id="wainscotGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#3a2518"/>
+        <stop offset="50%" stop-color="#28180f"/>
+        <stop offset="100%" stop-color="#1a100a"/>
+      </linearGradient>
+
+      <!-- Acoustic foam pattern -->
+      <pattern id="foamPattern" width="44" height="44" patternUnits="userSpaceOnUse">
+        <rect width="44" height="44" fill="#101724"/>
+        <polygon points="0,0 22,22 0,44" fill="#161f30" opacity="0.65"/>
+        <polygon points="0,0 44,0 22,22" fill="#1a2538" opacity="0.45"/>
+        <polygon points="44,0 44,44 22,22" fill="#0d131f" opacity="0.72"/>
+        <polygon points="0,44 44,44 22,22" fill="#0a0f18" opacity="0.8"/>
+      </pattern>
+
+      <!-- Desk Wood & Metal -->
+      <linearGradient id="walnutTop" x1="0" y1="0" x2="1" y2="0.2">
+        <stop offset="0%" stop-color="#3d2415"/>
+        <stop offset="35%" stop-color="#694024"/>
+        <stop offset="72%" stop-color="#4e2e19"/>
+        <stop offset="100%" stop-color="#2d1a0f"/>
+      </linearGradient>
+      <linearGradient id="walnutFront" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#3a2315"/>
+        <stop offset="100%" stop-color="#1f120b"/>
+      </linearGradient>
+      <linearGradient id="gunmetal" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#353f4e"/>
+        <stop offset="48%" stop-color="#1f2632"/>
+        <stop offset="100%" stop-color="#131820"/>
+      </linearGradient>
+      <linearGradient id="steelDoor" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#263140"/>
+        <stop offset="18%" stop-color="#313f52"/>
+        <stop offset="72%" stop-color="#222b38"/>
+        <stop offset="100%" stop-color="#19202b"/>
+      </linearGradient>
+      <linearGradient id="brassGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#ffe5a0"/>
+        <stop offset="45%" stop-color="#cf9b3c"/>
+        <stop offset="100%" stop-color="#7c5314"/>
+      </linearGradient>
+
+      <!-- Banker's Lamp Amber Glass -->
+      <linearGradient id="amberShade" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ffefaa"/>
+        <stop offset="35%" stop-color="#ffa932"/>
+        <stop offset="82%" stop-color="#cc660d"/>
+        <stop offset="100%" stop-color="#7e3406"/>
+      </linearGradient>
+      <radialGradient id="lampPool" cx="50%" cy="35%" r="60%">
+        <stop offset="0%" stop-color="#ffd57a" stop-opacity="0.62"/>
+        <stop offset="38%" stop-color="#ff9f2e" stop-opacity="0.22"/>
+        <stop offset="100%" stop-color="#ff8c1a" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="consoleBacklight" cx="50%" cy="50%" r="55%">
+        <stop offset="0%" stop-color="#4de6a8" stop-opacity="0.34"/>
+        <stop offset="55%" stop-color="#ffb84d" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="#ffb84d" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="vuGlow" cx="50%" cy="68%" r="60%">
+        <stop offset="0%" stop-color="#ffda82"/>
+        <stop offset="70%" stop-color="#d48924"/>
+        <stop offset="100%" stop-color="#7a450b"/>
+      </radialGradient>
+
+      <!-- Crimson ON AIR wash -->
+      <radialGradient id="crimsonWash" cx="50%" cy="40%" r="60%">
+        <stop offset="0%" stop-color="#ff243c" stop-opacity="0.72"/>
+        <stop offset="42%" stop-color="#d9112b" stop-opacity="0.34"/>
+        <stop offset="100%" stop-color="#690010" stop-opacity="0"/>
+      </radialGradient>
+
+      <!-- Emergency corridor behind open door -->
+      <linearGradient id="corridorGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#18202c"/>
+        <stop offset="38%" stop-color="#2c3542"/>
+        <stop offset="78%" stop-color="#3c434d"/>
+        <stop offset="100%" stop-color="#1a1f28"/>
+      </linearGradient>
+      <linearGradient id="corridorSpillGrad" x1="0.5" y1="0" x2="0.1" y2="1">
+        <stop offset="0%" stop-color="#ffe7b5" stop-opacity="0.36"/>
+        <stop offset="55%" stop-color="#a8c2d9" stop-opacity="0.14"/>
+        <stop offset="100%" stop-color="#a8c2d9" stop-opacity="0"/>
+      </linearGradient>
+
+      <!-- Gold record -->
+      <radialGradient id="goldRecordGrad" cx="35%" cy="32%" r="68%">
+        <stop offset="0%" stop-color="#fff4bf"/>
+        <stop offset="28%" stop-color="#f2c44c"/>
+        <stop offset="62%" stop-color="#b57d18"/>
+        <stop offset="100%" stop-color="#664007"/>
+      </radialGradient>
+      <linearGradient id="velvetFrame" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#281624"/>
+        <stop offset="50%" stop-color="#1c0f19"/>
+        <stop offset="100%" stop-color="#120910"/>
+      </linearGradient>
+
+      <!-- Filters -->
+      <filter id="softBlur" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="16"/>
+      </filter>
+      <filter id="medBlur" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="6"/>
+      </filter>
+      <filter id="neonGlow" x="-60%" y="-60%" width="220%" height="220%">
+        <feGaussianBlur stdDeviation="6" result="b1"/>
+        <feGaussianBlur stdDeviation="14" result="b2"/>
+        <feMerge>
+          <feMergeNode in="b2"/>
+          <feMergeNode in="b1"/>
+          <feMergeNode in="SourceGraphic"/>
+        </feMerge>
+      </filter>
+      <filter id="crimsonTextGlow" x="-40%" y="-40%" width="180%" height="180%">
+        <feGaussianBlur stdDeviation="3.5" result="b"/>
+        <feMerge>
+          <feMergeNode in="b"/>
+          <feMergeNode in="SourceGraphic"/>
+        </feMerge>
+      </filter>
+      <filter id="emeraldGlow" x="-60%" y="-60%" width="220%" height="220%">
+        <feGaussianBlur stdDeviation="3.2" result="b"/>
+        <feMerge>
+          <feMergeNode in="b"/>
+          <feMergeNode in="SourceGraphic"/>
+        </feMerge>
+      </filter>
+
+      <!-- Window clip path -->
+      <clipPath id="windowClip">
+        <polygon points="74,98 468,128 468,582 74,626"/>
+      </clipPath>
+    </defs>
+
+    <!-- ============ 1. ROOM ARCHITECTURE ============ -->
+    <g id="architecture">
+      <!-- Ceiling -->
+      <polygon points="0,0 1600,0 1566,86 482,86 0,58" fill="url(#ceilingGrad)"/>
+      <line x1="482" y1="86" x2="1566" y2="86" stroke="#253247" stroke-width="2"/>
+      <!-- Acoustic ceiling baffle lines -->
+      <line x1="590" y1="0" x2="640" y2="86" stroke="#182336" stroke-width="2"/>
+      <line x1="820" y1="0" x2="840" y2="86" stroke="#182336" stroke-width="2"/>
+      <line x1="1060" y1="0" x2="1040" y2="86" stroke="#182336" stroke-width="2"/>
+      <line x1="1320" y1="0" x2="1270" y2="86" stroke="#182336" stroke-width="2"/>
+
+      <!-- Back Wall -->
+      <rect x="482" y="86" width="1084" height="560" fill="url(#backWallGrad)"/>
+      <!-- Acoustic foam treatment zones on back wall -->
+      <rect x="606" y="102" width="548" height="218" rx="4" fill="url(#foamPattern)" stroke="#222e42" stroke-width="2" opacity="0.9"/>
+      <rect x="1158" y="218" width="24" height="390" fill="url(#foamPattern)" opacity="0.65"/>
+      <rect x="492" y="328" width="104" height="240" rx="3" fill="url(#foamPattern)" opacity="0.55"/>
+      <!-- Back wall wood wainscoting -->
+      <rect x="482" y="544" width="1084" height="102" fill="url(#wainscotGrad)"/>
+      <line x1="482" y1="544" x2="1566" y2="544" stroke="#5c3c24" stroke-width="3"/>
+      <rect x="482" y="632" width="1084" height="16" fill="#0d0a09"/>
+
+      <!-- Right return wall edge -->
+      <polygon points="1566,86 1600,66 1600,694 1566,646" fill="#0c121d"/>
+
+      <!-- Left Wall (perspective angled wall holding panoramic window) -->
+      <polygon points="0,58 482,86 482,646 0,720" fill="url(#leftWallGrad)"/>
+      <line x1="482" y1="86" x2="482" y2="646" stroke="#080c14" stroke-width="4"/>
+
+      <!-- Floor -->
+      <polygon points="0,720 482,646 1566,646 1600,694 1600,900 0,900" fill="url(#floorGrad)"/>
+      <!-- Perspective floor planks -->
+      <g id="floorPlanks" stroke="#0d0806" stroke-opacity="0.55" stroke-width="1.6"></g>
+
+      <!-- Subtle cable conduit pipes linking breaker box to ON AIR & console -->
+      <g fill="none" stroke="#2f3b4d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M540 152 V102 H1316 V114"/>
+        <path d="M524 300 V430 H580"/>
+        <path d="M558 300 V388 H742 V440"/>
+      </g>
+      <g fill="none" stroke="#4f6078" stroke-width="1.4" stroke-linecap="round">
+        <path d="M540 152 V102 H1316 V114"/>
+        <path d="M524 300 V430 H580"/>
+      </g>
+      <!-- Conduit clamps -->
+      <rect x="534" y="114" width="12" height="5" fill="#4f5f75"/>
+      <rect x="780" y="96" width="5" height="12" fill="#4f5f75"/>
+      <rect x="1080" y="96" width="5" height="12" fill="#4f5f75"/>
+
+      <!-- Station Sign Plaque subtle on wall -->
+      <g transform="translate(888, 278)">
+        <rect x="0" y="0" width="154" height="32" rx="4" fill="#131926" stroke="#5c4728" stroke-width="1.5"/>
+        <text x="77" y="21" text-anchor="middle" fill="#c9a560" font-family="Menlo, Consolas, monospace" font-size="13" letter-spacing="2.2">W-NUL 88.3</text>
+      </g>
+    </g>
+
+    <!-- ============ 2. RAINY WINDOW + SKYLINE + NEON "9" ============ -->
+    <g id="windowObj" class="hotspot" data-action="window" data-label="Rainy Window · 42nd Floor" tabindex="0" role="button" aria-label="Floor-to-ceiling rainy window overlooking blacked-out city with neon 9">
+      <!-- Outer concrete/aluminum window reveal -->
+      <polygon class="hl" points="58,84 478,118 478,592 58,642" fill="#09111f" stroke="#243550" stroke-width="3"/>
+      <!-- Sky & Cityscape clipped inside window -->
+      <g clip-path="url(#windowClip)">
+        <rect x="60" y="90" width="420" height="550" fill="url(#nightSky)"/>
+        <!-- Faint distant clouds -->
+        <ellipse cx="210" cy="180" rx="220" ry="60" fill="#1c3863" opacity="0.28" filter="url(#softBlur)"/>
+        <ellipse cx="360" cy="270" rx="190" ry="50" fill="#183258" opacity="0.25" filter="url(#softBlur)"/>
+
+        <!-- Distant blacked-out skyline layers (procedurally populated dark buildings + faint beacon) -->
+        <g id="skylineBack" fill="#091529"></g>
+        <g id="skylineFront" fill="#050d1b"></g>
+        <!-- Tiny distant aviation beacon -->
+        <circle class="beacon" cx="132" cy="238" r="2.6" fill="#ff3b4f"/>
+        <circle class="beacon" cx="394" cy="212" r="2.1" fill="#ff3b4f" style="animation-delay:1.6s"/>
+
+        <!-- Lone flickering rooftop NEON "9" -->
+        <g id="neonNineGroup">
+          <!-- Steel rooftop truss behind the 9 -->
+          <g stroke="#1b304d" stroke-width="3" fill="none">
+            <line x1="252" y1="296" x2="252" y2="378"/>
+            <line x1="308" y1="296" x2="308" y2="378"/>
+            <line x1="252" y1="316" x2="308" y2="342"/>
+            <line x1="308" y1="316" x2="252" y2="342"/>
+            <line x1="252" y1="342" x2="308" y2="368"/>
+          </g>
+          <!-- Wide atmospheric bloom -->
+          <ellipse cx="280" cy="232" rx="118" ry="120" fill="url(#neonHalo)"/>
+          <!-- Glowing neon tube "9" -->
+          <text x="280" y="294" text-anchor="middle"
+                font-family="'Helvetica Neue', Arial, sans-serif"
+                font-weight="700" font-size="168"
+                fill="none" stroke="#22d3ff" stroke-width="10"
+                filter="url(#neonGlow)" opacity="0.95">9</text>
+          <text x="280" y="294" text-anchor="middle"
+                font-family="'Helvetica Neue', Arial, sans-serif"
+                font-weight="700" font-size="168"
+                fill="none" stroke="#e0fbff" stroke-width="3.6">9</text>
+        </g>
+
+        <!-- Rain streaks (animated) -->
+        <g id="rainLayerA" class="rain-layer-a"></g>
+        <g id="rainLayerB" class="rain-layer-b"></g>
+        <!-- Rain glass tint -->
+        <polygon points="74,98 468,128 468,582 74,626" fill="url(#rainGlassTint)"/>
+        <!-- Wet specular glass reflection streaks -->
+        <polygon points="102,102 156,106 112,622 78,626" fill="#9fd6ff" opacity="0.06"/>
+        <polygon points="348,119 374,121 312,598 286,601" fill="#9fd6ff" opacity="0.045"/>
+      </g>
+
+      <!-- Thick window mullions -->
+      <line x1="224" y1="109" x2="224" y2="610" stroke="#111a28" stroke-width="11"/>
+      <line x1="224" y1="109" x2="224" y2="610" stroke="#2a3d5a" stroke-width="2" transform="translate(-3,0)"/>
+      <line x1="358" y1="120" x2="358" y2="594" stroke="#111a28" stroke-width="9"/>
+      <line x1="74" y1="406" x2="468" y2="404" stroke="#111a28" stroke-width="10"/>
+      <line x1="74" y1="406" x2="468" y2="404" stroke="#2a3d5a" stroke-width="1.5" transform="translate(0,-3)"/>
+      <!-- Heavy angled sill -->
+      <polygon points="56,642 478,592 486,606 56,658" fill="#1e2a3c"/>
+
+      <polygon class="hit" points="64,90 476,120 476,602 64,648"/>
+    </g>
+
+    <!-- Cool sapphire window spill into studio -->
+    <polygon points="74,626 468,582 780,760 120,820" fill="url(#windowSpill)" pointer-events="none"/>
+
+    <!-- ============ 3. WALL BREAKER BOX (LOCK 2) ============ -->
+    <g id="breakerObj" class="hotspot use-target" data-action="breaker" data-label="Breaker Box · Main Power" tabindex="0" role="button" aria-label="Wall breaker box, dead circuit">
+      <g class="hl">
+        <rect x="498" y="150" width="84" height="148" rx="6" fill="#090d14" opacity="0.55" transform="translate(6,8)"/>
+        <rect x="498" y="150" width="84" height="148" rx="6" fill="url(#gunmetal)" stroke="#4c5a70" stroke-width="2.5"/>
+        <!-- Inner recessed door panel -->
+        <rect x="506" y="160" width="68" height="128" rx="3" fill="#232b38" stroke="#10151e" stroke-width="2"/>
+        <!-- Subtle hazard stripe header -->
+        <rect x="512" y="168" width="56" height="14" rx="2" fill="#2b2112"/>
+        <path d="M516 182 L526 168 M530 182 L540 168 M544 182 L554 168 M558 182 L568 168" stroke="#e0a534" stroke-width="3.5" opacity="0.8"/>
+        <!-- Lightning bolt icon -->
+        <polygon points="542,196 529,224 540,224 534,248 553,217 541,217" fill="#e0a534" opacity="0.9"/>
+        <!-- Status LED -->
+        <circle cx="540" cy="264" r="6" fill="#0d1118" stroke="#424e61" stroke-width="1.5"/>
+        <circle id="breakerLed" cx="540" cy="264" r="3.8"/>
+        <!-- Latch handle -->
+        <rect x="562" y="216" width="7" height="24" rx="2" fill="#7c8799"/>
+        <!-- Label -->
+        <text x="540" y="282" text-anchor="middle" fill="#a8b4c4" font-family="Menlo, monospace" font-size="7.5" letter-spacing="1">MAIN FUSE</text>
+      </g>
+      <rect class="hit" x="488" y="140" width="106" height="168"/>
+    </g>
+
+    <!-- ============ 4. WALL CLOCK (STOPPED AT 3:00) ============ -->
+    <g id="clockObj" class="hotspot" data-action="clock" data-label="Studio Clock · Stopped at 3:00" tabindex="0" role="button" aria-label="Wall clock stopped dead at 3:00">
+      <g class="hl">
+        <circle cx="696" cy="176" r="56" fill="#080b12" opacity="0.55" transform="translate(5,7)"/>
+        <circle cx="696" cy="176" r="56" fill="url(#brassGrad)"/>
+        <circle cx="696" cy="176" r="49" fill="#171d28"/>
+        <circle cx="696" cy="176" r="45" fill="#ede4cf"/>
+        <!-- Clock ticks -->
+        <g id="clockTicks"></g>
+        <!-- Crisp hour numerals -->
+        <text x="696" y="152" text-anchor="middle" fill="#1d1812" font-family="Menlo, Consolas, monospace" font-weight="800" font-size="12.5">12</text>
+        <text x="723" y="180.5" text-anchor="middle" fill="#9c1d18" font-family="Menlo, Consolas, monospace" font-weight="900" font-size="14">3</text>
+        <text x="696" y="207" text-anchor="middle" fill="#1d1812" font-family="Menlo, Consolas, monospace" font-weight="800" font-size="12.5">6</text>
+        <text x="669" y="180.5" text-anchor="middle" fill="#1d1812" font-family="Menlo, Consolas, monospace" font-weight="800" font-size="12.5">9</text>
+        <!-- Minute hand pointing straight UP (12) -->
+        <line x1="696" y1="176" x2="696" y2="154" stroke="#18130e" stroke-width="3.6" stroke-linecap="round"/>
+        <!-- Hour hand pointing straight RIGHT (3) -->
+        <line x1="696" y1="176" x2="716" y2="176" stroke="#18130e" stroke-width="4.6" stroke-linecap="round"/>
+        <!-- Red second hand twitched slightly past 12 -->
+        <line x1="696" y1="183" x2="700" y2="152" stroke="#c82333" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="696" cy="176" r="4" fill="#2c241b"/>
+        <!-- Subtle glass glare -->
+        <path d="M662 150 A44 44 0 0 1 716 138" fill="none" stroke="#ffffff" stroke-width="3.5" opacity="0.25" stroke-linecap="round"/>
+      </g>
+      <circle class="hit" cx="696" cy="176" r="64"/>
+    </g>
+
+    <!-- ============ 5. VINYL RECORD WALL (4 FRAMES, 1 GOLD RECORD) ============ -->
+    <g id="vinylObj" class="hotspot" data-action="vinyl" data-label="Vinyl Wall · 1 Gold Record" tabindex="0" role="button" aria-label="Four velvet frames on the wall, only one gold record remains">
+      <g class="hl">
+        <!-- Frame 1: Empty -->
+        <g transform="translate(804,132)">
+          <rect x="3" y="5" width="76" height="96" rx="3" fill="#06080f" opacity="0.55"/>
+          <rect width="76" height="96" rx="3" fill="url(#velvetFrame)" stroke="#8c6936" stroke-width="3.5"/>
+          <rect x="7" y="7" width="62" height="82" fill="#1b0e18" stroke="#422238" stroke-width="1"/>
+          <circle cx="38" cy="44" r="24" fill="none" stroke="#2c1727" stroke-width="2" stroke-dasharray="4 4"/>
+          <circle cx="38" cy="44" r="2.2" fill="#4f3347"/>
+          <rect x="19" y="75" width="38" height="8" rx="1" fill="#5b4628" opacity="0.55"/>
+        </g>
+        <!-- Frame 2: Empty -->
+        <g transform="translate(894,132)">
+          <rect x="3" y="5" width="76" height="96" rx="3" fill="#06080f" opacity="0.55"/>
+          <rect width="76" height="96" rx="3" fill="url(#velvetFrame)" stroke="#8c6936" stroke-width="3.5"/>
+          <rect x="7" y="7" width="62" height="82" fill="#1b0e18" stroke="#422238" stroke-width="1"/>
+          <circle cx="38" cy="44" r="24" fill="none" stroke="#2c1727" stroke-width="2" stroke-dasharray="4 4"/>
+          <circle cx="38" cy="44" r="2.2" fill="#4f3347"/>
+          <rect x="19" y="75" width="38" height="8" rx="1" fill="#5b4628" opacity="0.55"/>
+        </g>
+        <!-- Frame 3: THE LONE GOLD RECORD -->
+        <g transform="translate(984,132)">
+          <rect x="3" y="5" width="76" height="96" rx="3" fill="#06080f" opacity="0.6"/>
+          <rect width="76" height="96" rx="3" fill="url(#velvetFrame)" stroke="#e0b254" stroke-width="4"/>
+          <rect x="7" y="7" width="62" height="82" fill="#21111d" stroke="#5c2f4d" stroke-width="1"/>
+          <!-- Ambient golden shimmer behind disc -->
+          <circle cx="38" cy="44" r="30" fill="#ffca57" opacity="0.16" filter="url(#medBlur)"/>
+          <!-- Gold Record LP -->
+          <circle cx="38" cy="44" r="26" fill="url(#goldRecordGrad)" stroke="#fff0b3" stroke-width="1"/>
+          <circle cx="38" cy="44" r="21" fill="none" stroke="#8f6110" stroke-width="0.9" opacity="0.7"/>
+          <circle cx="38" cy="44" r="17" fill="none" stroke="#fff3c4" stroke-width="0.8" opacity="0.5"/>
+          <circle cx="38" cy="44" r="13" fill="none" stroke="#8f6110" stroke-width="0.8" opacity="0.7"/>
+          <!-- Center label -->
+          <circle cx="38" cy="44" r="8.5" fill="#9c1f2e" stroke="#ffe599" stroke-width="1"/>
+          <circle cx="38" cy="44" r="2" fill="#180d14"/>
+          <!-- Metallic diagonal reflection -->
+          <path d="M18 32 L46 60" stroke="#fff9d6" stroke-width="3.5" opacity="0.32"/>
+          <rect x="17" y="75" width="42" height="9" rx="1" fill="#cfa044"/>
+          <rect x="22" y="78" width="32" height="2" fill="#593c0f" opacity="0.75"/>
+        </g>
+        <!-- Frame 4: Empty -->
+        <g transform="translate(1074,132)">
+          <rect x="3" y="5" width="76" height="96" rx="3" fill="#06080f" opacity="0.55"/>
+          <rect width="76" height="96" rx="3" fill="url(#velvetFrame)" stroke="#8c6936" stroke-width="3.5"/>
+          <rect x="7" y="7" width="62" height="82" fill="#1b0e18" stroke="#422238" stroke-width="1"/>
+          <circle cx="38" cy="44" r="24" fill="none" stroke="#2c1727" stroke-width="2" stroke-dasharray="4 4"/>
+          <circle cx="38" cy="44" r="2.2" fill="#4f3347"/>
+          <rect x="19" y="75" width="38" height="8" rx="1" fill="#5b4628" opacity="0.55"/>
+        </g>
+      </g>
+      <rect class="hit" x="794" y="122" width="366" height="118"/>
+    </g>
+
+    <!-- ============ 6. ON AIR SIGN + DOOR + KEYPAD (LOCK 3) ============ -->
+    <!-- Crimson wall wash when ON AIR is burning -->
+    <g id="onAirGlowGroup" pointer-events="none">
+      <ellipse cx="1316" cy="148" rx="225" ry="125" fill="url(#crimsonWash)"/>
+      <ellipse cx="1316" cy="310" rx="190" ry="220" fill="url(#crimsonWash)" opacity="0.52"/>
+    </g>
+
+    <!-- ON AIR Sign -->
+    <g id="onAirObj" class="hotspot" data-action="onAir" data-label="ON AIR Sign" tabindex="0" role="button" aria-label="Crimson ON AIR sign above the studio door">
+      <g class="hl">
+        <rect x="1212" y="112" width="208" height="62" rx="7" fill="#070a10" opacity="0.65" transform="translate(5,7)"/>
+        <rect x="1212" y="112" width="208" height="62" rx="7" fill="#1a1f29" stroke="#3c4657" stroke-width="3"/>
+        <rect id="onAirFace" x="1220" y="120" width="192" height="46" rx="4" stroke="#11080a" stroke-width="2"/>
+        <text id="onAirText" x="1316" y="153" text-anchor="middle"
+              font-family="'Helvetica Neue', Arial, sans-serif"
+              font-weight="900" font-size="33" letter-spacing="6">ON AIR</text>
+      </g>
+      <rect class="hit" x="1202" y="102" width="228" height="82"/>
+    </g>
+
+    <!-- Heavy Acoustic Steel Door + Revealed Corridor -->
+    <g id="doorFrameGroup">
+      <!-- Outer steel doorframe -->
+      <rect x="1196" y="200" width="240" height="450" rx="4" fill="#141a24" stroke="#2f3b4d" stroke-width="4"/>
+
+      <!-- Corridor behind the door (visible when door swings inward) -->
+      <g id="corridorBackdrop">
+        <rect x="1210" y="214" width="212" height="432" fill="url(#corridorGrad)"/>
+        <!-- Corridor perspective walls & ceiling -->
+        <polygon points="1210,214 1422,214 1362,286 1270,286" fill="#232c3a"/>
+        <polygon points="1210,214 1270,286 1270,564 1210,646" fill="#1c2430"/>
+        <polygon points="1422,214 1362,286 1362,564 1422,646" fill="#161c26"/>
+        <polygon points="1210,646 1270,564 1362,564 1422,646" fill="#323942"/>
+        <!-- Emergency exit strip lights in empty hall -->
+        <rect x="1288" y="264" width="56" height="10" rx="3" fill="#ffe6b0" filter="url(#medBlur)"/>
+        <rect x="1290" y="266" width="52" height="6" rx="2" fill="#fff7e2"/>
+        <!-- Distant corridor door silhouette -->
+        <rect x="1296" y="394" width="40" height="170" fill="#18202c" stroke="#2a3545" stroke-width="2"/>
+        <!-- Taped yellow note on inner doorframe! -->
+        <g transform="translate(1386,396) rotate(4)">
+          <rect width="26" height="32" rx="1" fill="#ffe066" stroke="#c9a52e" stroke-width="1"/>
+          <rect x="7" y="-4" width="12" height="7" fill="#e5d7b0" opacity="0.72"/>
+          <line x1="4" y1="9" x2="22" y2="9" stroke="#5c4918" stroke-width="1.3"/>
+          <line x1="4" y1="15" x2="20" y2="15" stroke="#5c4918" stroke-width="1.3"/>
+          <line x1="4" y1="21" x2="22" y2="21" stroke="#5c4918" stroke-width="1.3"/>
+        </g>
+      </g>
+
+      <!-- Door light spill onto studio floor when open -->
+      <polygon id="corridorSpill" points="1212,646 1422,646 1300,820 960,820" fill="url(#corridorSpillGrad)" pointer-events="none"/>
+
+      <!-- Clickable Door Leaf -->
+      <g id="doorObj" class="hotspot" data-action="door" data-label="Acoustic Steel Door" tabindex="0" role="button" aria-label="Heavy acoustic steel studio door with keypad">
+        <g id="doorLeafGroup" class="hl">
+          <rect x="1210" y="214" width="212" height="432" fill="url(#steelDoor)" stroke="#0d121a" stroke-width="3"/>
+          <!-- Recessed steel acoustic bevel panels -->
+          <rect x="1228" y="234" width="176" height="394" fill="none" stroke="#18202b" stroke-width="3"/>
+          <!-- Narrow reinforced porthole glass -->
+          <rect x="1278" y="266" width="76" height="122" rx="8" fill="#121c29" stroke="#45556c" stroke-width="4"/>
+          <rect x="1286" y="274" width="60" height="106" rx="5" fill="#0d1622"/>
+          <line x1="1294" y1="286" x2="1334" y2="338" stroke="#6aa0cc" stroke-opacity="0.14" stroke-width="7"/>
+          <!-- Horizontal brushed crash bar -->
+          <rect x="1234" y="454" width="164" height="18" rx="4" fill="#596678" stroke="#18202c" stroke-width="2"/>
+          <rect x="1244" y="458" width="144" height="5" rx="2" fill="#8d9cb0" opacity="0.55"/>
+          <!-- Hydraulic closer bar top -->
+          <rect x="1236" y="218" width="54" height="12" rx="2" fill="#465263"/>
+          <line x1="1286" y1="224" x2="1312" y2="206" stroke="#657387" stroke-width="4"/>
+          <!-- Magnetic lock bolt plate -->
+          <rect x="1394" y="220" width="22" height="38" rx="2" fill="#2c3544" stroke="#536278" stroke-width="1.5"/>
+          <!-- Rivets -->
+          <g fill="#4c5b70" opacity="0.75">
+            <circle cx="1222" cy="242" r="2.2"/><circle cx="1410" cy="242" r="2.2"/>
+            <circle cx="1222" cy="410" r="2.2"/><circle cx="1410" cy="410" r="2.2"/>
+            <circle cx="1222" cy="616" r="2.2"/><circle cx="1410" cy="616" r="2.2"/>
+          </g>
+          <!-- Subtle studio plaque -->
+          <rect x="1272" y="410" width="88" height="22" rx="3" fill="#18202b" stroke="#5c4c34" stroke-width="1"/>
+          <text x="1316" y="425" text-anchor="middle" fill="#bba071" font-family="Menlo, monospace" font-size="9" letter-spacing="1.6">STUDIO B</text>
+        </g>
+        <rect class="hit" x="1202" y="206" width="228" height="444"/>
+      </g>
+    </g>
+
+    <!-- Door Electronic 4-Digit Keypad -->
+    <g id="keypadObj" class="hotspot" data-action="keypad" data-label="Electronic Keypad · 4-Digit Lock" tabindex="0" role="button" aria-label="Four-digit electronic door keypad">
+      <g class="hl">
+        <rect x="1450" y="362" width="66" height="106" rx="7" fill="#070a10" opacity="0.7" transform="translate(4,6)"/>
+        <rect x="1450" y="362" width="66" height="106" rx="7" fill="#1d2430" stroke="#566378" stroke-width="2.5"/>
+        <!-- Status LED -->
+        <circle cx="1483" cy="378" r="4.8" fill="#0c1016"/>
+        <circle id="wallKeypadLed" cx="1483" cy="378" r="3.2"/>
+        <!-- Mini screen glow -->
+        <rect x="1461" y="389" width="44" height="15" rx="2" fill="#061412" stroke="#2c5e50" stroke-width="1"/>
+        <text x="1483" y="400" text-anchor="middle" fill="#4de6a8" font-family="Menlo, monospace" font-size="8" letter-spacing="2">----</text>
+        <!-- Key grid -->
+        <g fill="#374354">
+          <rect x="1461" y="412" width="12" height="10" rx="2"/><rect x="1477" y="412" width="12" height="10" rx="2"/><rect x="1493" y="412" width="12" height="10" rx="2"/>
+          <rect x="1461" y="426" width="12" height="10" rx="2"/><rect x="1477" y="426" width="12" height="10" rx="2"/><rect x="1493" y="426" width="12" height="10" rx="2"/>
+          <rect x="1461" y="440" width="12" height="10" rx="2"/><rect x="1477" y="440" width="12" height="10" rx="2"/><rect x="1493" y="440" width="12" height="10" rx="2"/>
+          <rect x="1477" y="454" width="12" height="8" rx="2"/>
+        </g>
+        <!-- Keypad subtle backlight -->
+        <rect x="1450" y="362" width="66" height="106" rx="7" fill="none" stroke="#4de6a8" stroke-width="1.2" opacity="0.32"/>
+      </g>
+      <rect class="hit" x="1438" y="346" width="90" height="136"/>
+    </g>
+
+    <!-- ============ 7. BROADCAST CONSOLE DESK ============ -->
+    <g id="deskStructure">
+      <!-- Ground soft shadow -->
+      <ellipse cx="818" cy="744" rx="340" ry="26" fill="#040508" opacity="0.72"/>
+
+      <!-- Left Desk Pedestal (vented steel rack) -->
+      <rect x="528" y="592" width="152" height="138" rx="3" fill="url(#walnutFront)" stroke="#130b07" stroke-width="2"/>
+      <rect x="544" y="610" width="120" height="104" rx="3" fill="#171b24" stroke="#2d3645" stroke-width="2"/>
+      <g stroke="#2a3240" stroke-width="3">
+        <line x1="556" y1="628" x2="652" y2="628"/><line x1="556" y1="640" x2="652" y2="640"/>
+        <line x1="556" y1="652" x2="652" y2="652"/><line x1="556" y1="664" x2="652" y2="664"/>
+        <line x1="556" y1="676" x2="652" y2="676"/><line x1="556" y1="688" x2="652" y2="688"/>
+      </g>
+      <circle cx="556" cy="702" r="2.6" fill="#4f5f75" class="power-off-only"/>
+      <circle cx="556" cy="702" r="2.6" fill="#3be0a4" class="power-on-only" filter="url(#emeraldGlow)"/>
+
+      <!-- Knee-space dark panel & coiled floor cable -->
+      <rect x="680" y="592" width="178" height="108" fill="#0d0a09"/>
+      <path d="M708 612 C704 670 765 686 780 656 C790 634 832 645 840 694" fill="none" stroke="#1d222c" stroke-width="4.5"/>
+
+      <!-- Desk Main Walnut Tabletop Slab -->
+      <polygon points="484,548 1138,548 1152,580 470,580" fill="url(#walnutTop)" stroke="#24140b" stroke-width="2"/>
+      <rect x="470" y="580" width="682" height="18" fill="#2c1a10" stroke="#140b06" stroke-width="2"/>
+      <line x1="484" y1="549" x2="1138" y2="549" stroke="#8f5d38" stroke-width="1.8" opacity="0.7"/>
+
+      <!-- Subtle coffee mug on far-left corner of desk -->
+      <g transform="translate(500,524)">
+        <rect x="0" y="8" width="20" height="24" rx="3" fill="#293240" stroke="#131820" stroke-width="1.5"/>
+        <path d="M20 12 C27 12 27 25 20 25" fill="none" stroke="#293240" stroke-width="3.2"/>
+        <ellipse cx="10" cy="8" rx="9" ry="2.8" fill="#17120f"/>
+      </g>
+    </g>
+
+    <!-- ============ 8. UNDER-DESK TAPE CABINET (LOCK 1) ============ -->
+    <g id="cabinetObj" class="hotspot use-target" data-action="cabinet" data-label="Tape Cabinet · Padlocked" tabindex="0" role="button" aria-label="Under-desk tape archive cabinet, padlocked">
+      <g class="hl">
+        <!-- Cabinet Outer Carcass -->
+        <rect x="858" y="592" width="226" height="138" rx="4" fill="url(#walnutFront)" stroke="#140b06" stroke-width="2.5"/>
+        <!-- Interior dark shelf recess (revealed when open) -->
+        <rect x="868" y="604" width="206" height="114" fill="#09080a"/>
+        <rect x="868" y="660" width="206" height="6" fill="#3a2315"/>
+        <!-- Loot silhouettes visible only briefly / empty shelf cues once looted -->
+        <g id="cabinetInteriorLoot">
+          <rect x="896" y="618" width="38" height="38" rx="3" fill="#252f3d" stroke="#59687d" stroke-width="1.2" opacity="0.5"/>
+          <rect x="944" y="622" width="38" height="34" rx="3" fill="#2c241e" stroke="#614d3b" stroke-width="1.2" opacity="0.5"/>
+          <rect x="994" y="672" width="54" height="38" rx="3" fill="#212936" stroke="#475469" stroke-width="1.2" opacity="0.5"/>
+        </g>
+
+        <!-- Left hinged cabinet door -->
+        <g id="cabinetDoorLeft">
+          <rect x="866" y="602" width="104" height="118" rx="2" fill="#2c3340" stroke="#12161f" stroke-width="2"/>
+          <rect x="876" y="614" width="84" height="94" rx="2" fill="#232934" stroke="#3c4657" stroke-width="1.2"/>
+          <rect x="900" y="624" width="36" height="11" rx="1" fill="#856534" opacity="0.8"/>
+        </g>
+        <!-- Right hinged cabinet door -->
+        <g id="cabinetDoorRight">
+          <rect x="972" y="602" width="104" height="118" rx="2" fill="#2c3340" stroke="#12161f" stroke-width="2"/>
+          <rect x="982" y="614" width="84" height="94" rx="2" fill="#232934" stroke="#3c4657" stroke-width="1.2"/>
+          <rect x="1006" y="624" width="36" height="11" rx="1" fill="#856534" opacity="0.8"/>
+          <text x="1024" y="632" text-anchor="middle" fill="#1b130a" font-family="Menlo, monospace" font-size="6.5" font-weight="700">TAPES</text>
+        </g>
+
+        <!-- Brass Hasp + Padlock -->
+        <g id="cabinetPadlock">
+          <g transform="translate(971,659) scale(0.84) translate(-971,-659)">
+            <rect x="954" y="646" width="34" height="10" rx="2" fill="#b3883e" stroke="#402d0f" stroke-width="1"/>
+            <!-- Shackle -->
+            <path d="M962 652 V640 A9 9 0 0 1 980 640 V652" fill="none" stroke="#cfd8e3" stroke-width="4.5"/>
+            <!-- Brass padlock body -->
+            <rect x="956" y="650" width="30" height="30" rx="5" fill="url(#brassGrad)" stroke="#4f330d" stroke-width="1.8"/>
+            <circle cx="971" cy="663" r="3.6" fill="#241608"/>
+            <rect x="969.4" y="665" width="3.2" height="8" rx="1" fill="#241608"/>
+          </g>
+        </g>
+      </g>
+      <rect class="hit" x="850" y="586" width="242" height="150"/>
+    </g>
+
+    <!-- ============ 9. AMBER BANKER'S LAMP + PULL-CHAIN + BRASS KEY ============ -->
+    <!-- Warm pool of amber light across desk -->
+    <g id="lampCone" pointer-events="none">
+      <polygon points="550,432 630,432 762,624 416,624" fill="url(#lampPool)" filter="url(#softBlur)"/>
+      <ellipse cx="590" cy="548" rx="165" ry="62" fill="url(#lampPool)"/>
+    </g>
+
+    <g id="lampObj" class="hotspot" data-action="lamp" data-label="Banker's Lamp · Pull-Chain" tabindex="0" role="button" aria-label="Amber banker's lamp with heavy brass pull-chain">
+      <g class="hl">
+        <!-- Weighted Brass Base -->
+        <ellipse cx="584" cy="552" rx="44" ry="11" fill="#0d0906" opacity="0.7"/>
+        <path d="M548 550 C548 536 620 536 620 550 Z" fill="url(#brassGrad)" stroke="#5c3a0f" stroke-width="1.5"/>
+        <rect x="577" y="422" width="12" height="122" rx="4" fill="url(#brassGrad)"/>
+        <!-- Yoke bracket arms -->
+        <path d="M556 422 C556 400 612 400 612 422" fill="none" stroke="url(#brassGrad)" stroke-width="6"/>
+        <!-- Iconic Banker's Lamp Shade (Amber fluted glass!) -->
+        <path d="M524 418 C528 378 558 362 584 362 C610 362 640 378 644 418 L638 430 L530 430 Z"
+              fill="url(#amberShade)" stroke="#703508" stroke-width="2.2"/>
+        <!-- Inner glowing bulb strip beneath shade -->
+        <ellipse cx="584" cy="429" rx="50" ry="7" fill="#fff6cf"/>
+        <!-- Specular amber curve highlight -->
+        <path d="M542 408 C547 386 565 375 588 374" fill="none" stroke="#fff6d4" stroke-width="4" opacity="0.55" stroke-linecap="round"/>
+
+        <!-- Brass Beaded Pull-Chain hanging right side -->
+        <line x1="626" y1="430" x2="626" y2="472" stroke="#f0c467" stroke-width="2" stroke-dasharray="3 2.5"/>
+        <circle cx="626" cy="474" r="3.8" fill="#ffe29c" stroke="#7a5111" stroke-width="1"/>
+
+        <!-- Tied Brass Key on pull-chain (visible until collected!) -->
+        <g id="hangingKeyGroup">
+          <circle cx="626" cy="484" r="7.5" fill="none" stroke="#ffd273" stroke-width="3.2"/>
+          <path d="M626 492 V516 M626 508 H634 M626 515 H636" stroke="#ffd273" stroke-width="3.2" stroke-linecap="round"/>
+          <!-- Subtle warm glint so player spots the pull-chain -->
+          <circle id="keyGlintDot" cx="634" cy="488" r="5" fill="#fff8d6" filter="url(#medBlur)"/>
+        </g>
+      </g>
+      <rect class="hit" x="514" y="352" width="144" height="206"/>
+    </g>
+
+    <!-- ============ 10. MIC BOOM ARM + YELLOW STICKY NOTE ============ -->
+    <g id="micNoteObj" class="hotspot" data-action="micNote" data-label="Mic Stand & Yellow Note" tabindex="0" role="button" aria-label="Broadcast microphone with a yellow sticky note">
+      <g class="hl">
+        <!-- Clamp base -->
+        <rect x="652" y="534" width="24" height="20" rx="3" fill="#232a36" stroke="#4f5e75" stroke-width="1.5"/>
+        <!-- Articulated scissor boom arm -->
+        <g stroke="#445063" stroke-width="4.2" stroke-linecap="round" fill="none">
+          <path d="M664 536 L650 444 L696 392"/>
+        </g>
+        <g stroke="#242c38" stroke-width="1.6" stroke-linecap="round" fill="none">
+          <path d="M668 534 L654 446 L698 395"/>
+        </g>
+        <circle cx="650" cy="444" r="6" fill="#5e6c82" stroke="#181e28" stroke-width="2"/>
+        <circle cx="696" cy="392" r="5" fill="#5e6c82" stroke="#181e28" stroke-width="2"/>
+        <!-- Classic Broadcast Condenser Mic & Shock Mount -->
+        <ellipse cx="702" cy="410" rx="16" ry="11" fill="none" stroke="#6d7a8f" stroke-width="2.2"/>
+        <rect x="692" y="394" width="20" height="36" rx="10" fill="#2d3644" stroke="#99a8bd" stroke-width="1.5"/>
+        <rect x="694" y="396" width="16" height="17" rx="8" fill="#5c697a"/>
+        <!-- Bright yellow sticky note clinging to mic stand! -->
+        <g transform="translate(658,486) rotate(-7)">
+          <rect x="2" y="3" width="42" height="44" fill="#090c12" opacity="0.45"/>
+          <polygon points="0,0 42,0 42,38 35,44 0,44" fill="#ffe169" stroke="#bfa028" stroke-width="1.2"/>
+          <polygon points="35,44 42,38 35,38" fill="#d9b73a"/>
+          <line x1="6" y1="12" x2="35" y2="12" stroke="#594a17" stroke-width="1.5"/>
+          <line x1="6" y1="20" x2="32" y2="20" stroke="#594a17" stroke-width="1.5"/>
+          <line x1="6" y1="28" x2="29" y2="28" stroke="#594a17" stroke-width="1.5"/>
+          <line x1="6" y1="35" x2="20" y2="35" stroke="#594a17" stroke-width="1.5"/>
+        </g>
+      </g>
+      <rect class="hit" x="638" y="378" width="90" height="180"/>
+    </g>
+
+    <!-- ============ 11. MIXING CONSOLE & VU METER BRIDGE ============ -->
+    <g id="consoleObj" class="hotspot" data-action="console" data-label="Mixing Console · VU Meter" tabindex="0" role="button" aria-label="Broadcast mixing console and main analog VU meter">
+      <!-- Glow cast across console when powered -->
+      <ellipse cx="825" cy="498" rx="145" ry="90" fill="url(#consoleBacklight)" class="power-on-only" pointer-events="none"/>
+
+      <g class="hl">
+        <!-- Raised VU Meter Bridge Housing -->
+        <rect x="740" y="396" width="170" height="92" rx="7" fill="url(#gunmetal)" stroke="#4c5a70" stroke-width="2.5"/>
+        <rect x="749" y="404" width="152" height="74" rx="4" fill="#12161e"/>
+
+        <!-- Analog VU Meter Dial Face (Unpowered dark / Powered glowing amber) -->
+        <rect x="756" y="410" width="138" height="62" rx="3" fill="#20242c" class="power-off-only"/>
+        <rect x="756" y="410" width="138" height="62" rx="3" fill="url(#vuGlow)" class="power-on-only"/>
+        <!-- VU Scale Arc -->
+        <path d="M773 456 A62 62 0 0 1 855 434" fill="none" stroke="#18120c" stroke-width="2.4" opacity="0.8"/>
+        <path d="M855 434 A62 62 0 0 1 881 452" fill="none" stroke="#b81d2a" stroke-width="3.4"/>
+        <!-- Crisp scale numerals -->
+        <text x="774" y="447" fill="#1c150e" font-family="Menlo, monospace" font-size="8.5" font-weight="700">0</text>
+        <text x="803" y="429" fill="#1c150e" font-family="Menlo, monospace" font-size="8.5" font-weight="700">3</text>
+        <text x="857" y="432" fill="#8f0d19" font-family="Menlo, monospace" font-size="16" font-weight="900">6</text>
+        <text x="825" y="448" text-anchor="middle" fill="#291d11" font-family="Menlo, monospace" font-size="9" font-weight="800" opacity="0.82">VU</text>
+        <!-- Needle -->
+        <line id="vuNeedle" x1="825" y1="464" x2="825" y2="415" stroke="#d4192a" stroke-width="2.8" stroke-linecap="round"/>
+        <circle cx="825" cy="464" r="6" fill="#181d26"/>
+        <!-- Subtle glass reflection -->
+        <polygon points="756,410 810,410 778,472 756,472" fill="#ffffff" opacity="0.08"/>
+
+        <!-- Sloped Fader Deck -->
+        <polygon points="722,488 928,488 946,554 704,554" fill="url(#gunmetal)" stroke="#4c5a70" stroke-width="2"/>
+        <!-- Fader slots + knob caps (8 channels) -->
+        <g id="faderBank"></g>
+        <!-- Small power LEDs along channel strips -->
+        <g id="consoleLeds"></g>
+
+        <!-- Resting studio headphones beside deck front -->
+        <g transform="translate(722,554)">
+          <path d="M8 14 C16 -2 48 -2 56 14" fill="none" stroke="#181d26" stroke-width="5"/>
+          <ellipse cx="11" cy="18" rx="9" ry="7" fill="#2c3544" stroke="#11151d" stroke-width="2"/>
+          <ellipse cx="53" cy="18" rx="9" ry="7" fill="#2c3544" stroke="#11151d" stroke-width="2"/>
+        </g>
+      </g>
+      <rect class="hit" x="728" y="388" width="212" height="176"/>
+    </g>
+
+    <!-- ============ 12. REEL-TO-REEL TAPE DECK ============ -->
+    <g id="tapeDeckObj" class="hotspot use-target" data-action="tapeDeck" data-label="Reel-to-Reel Tape Deck" tabindex="0" role="button" aria-label="Reel-to-reel studio tape deck">
+      <g class="hl">
+        <!-- Walnut side cheeks + brushed chassis -->
+        <rect x="946" y="348" width="182" height="202" rx="6" fill="#090c12" opacity="0.55" transform="translate(5,6)"/>
+        <rect x="946" y="348" width="182" height="202" rx="6" fill="#3a2315" stroke="#170e09" stroke-width="2.5"/>
+        <rect x="956" y="356" width="162" height="186" rx="3" fill="#2b3340" stroke="#4a586e" stroke-width="1.5"/>
+        <!-- Upper reel bay panel -->
+        <rect x="962" y="362" width="150" height="114" rx="2" fill="#1b212b"/>
+
+        <!-- Empty steel spindles (always underneath) -->
+        <circle cx="998" cy="414" r="24" fill="#131820" stroke="#364152" stroke-width="2"/>
+        <circle cx="998" cy="414" r="6" fill="#9aa8bd"/>
+        <circle cx="1076" cy="414" r="24" fill="#131820" stroke="#364152" stroke-width="2"/>
+        <circle cx="1076" cy="414" r="6" fill="#9aa8bd"/>
+
+        <!-- Loaded Master Tape Reels (visible after loading tape!) -->
+        <g id="deckTapeLoaded">
+          <!-- Left Reel -->
+          <g id="reelLeftSpin">
+            <circle cx="998" cy="414" r="31" fill="#333c4c" stroke="#d9a84f" stroke-width="1.8"/>
+            <circle cx="998" cy="414" r="23" fill="#1e1510"/>
+            <path d="M998 387 L1003 402 H993 Z M1021 428 L1008 422 L1012 414 Z M975 428 L984 414 L988 422 Z" fill="#0d1118"/>
+            <circle cx="998" cy="414" r="6" fill="#dce3ed"/>
+          </g>
+          <!-- Right Reel -->
+          <g id="reelRightSpin">
+            <circle cx="1076" cy="414" r="31" fill="#333c4c" stroke="#d9a84f" stroke-width="1.8"/>
+            <circle cx="1076" cy="414" r="23" fill="#1e1510"/>
+            <path d="M1076 387 L1081 402 H1071 Z M1099 428 L1086 422 L1090 414 Z M1053 428 L1062 414 L1066 422 Z" fill="#0d1118"/>
+            <circle cx="1076" cy="414" r="6" fill="#dce3ed"/>
+          </g>
+          <!-- Magnetic tape ribbon threaded across heads -->
+          <path d="M976 436 L986 468 H1088 L1098 436" fill="none" stroke="#3d2717" stroke-width="3"/>
+        </g>
+
+        <!-- Headblock cover -->
+        <rect x="1008" y="458" width="58" height="22" rx="3" fill="#465366" stroke="#181f29" stroke-width="1.5"/>
+        <!-- Transport buttons -->
+        <rect x="966" y="492" width="142" height="38" rx="3" fill="#171d26"/>
+        <rect x="976" y="501" width="18" height="18" rx="2" fill="#3c4657"/>
+        <rect x="1000" y="501" width="18" height="18" rx="2" fill="#2c7a56" class="power-on-only"/>
+        <rect x="1000" y="501" width="18" height="18" rx="2" fill="#3c4657" class="power-off-only"/>
+        <rect x="1024" y="501" width="18" height="18" rx="2" fill="#992a35"/>
+        <rect x="1048" y="501" width="18" height="18" rx="2" fill="#3c4657"/>
+        <!-- Deck power LED -->
+        <circle cx="1090" cy="510" r="4.5" fill="#11161f"/>
+        <circle cx="1090" cy="510" r="3" fill="#525e70" class="power-off-only"/>
+        <circle cx="1090" cy="510" r="3" fill="#ffb84d" class="power-on-only" filter="url(#medBlur)"/>
+        <circle cx="1090" cy="510" r="2.6" fill="#ffdf94" class="power-on-only"/>
+        <text x="1037" y="540" text-anchor="middle" fill="#a8b4c4" font-family="Menlo, monospace" font-size="7.5" letter-spacing="1.4">REEL DECK · 15 IPS</text>
+      </g>
+      <rect class="hit" x="938" y="340" width="198" height="216"/>
+    </g>
+
+    <!-- ============ 13. FOREGROUND DUST MOTES (subtle, deterministic) ============ -->
+    <g id="dustLayer" pointer-events="none" opacity="0.45"></g>
+  </svg>
+
+  <!-- Subtle atmospheric vignette -->
+  <div id="vignette"></div>
+
+  <!-- Top HUD -->
+  <header id="hud">
+    <div class="brand">
+      <span class="brand-title">DEAD AIR</span>
+      <span class="brand-sub">W-NUL 88.3 FM · STUDIO B</span>
+    </div>
+
+    <div id="progressCluster" aria-label="Lock progress">
+      <span id="locksCounter">0 / 3 LOCKS</span>
+      <div class="pip-row">
+        <span class="pip" id="pipCabinet"><span class="dot"></span>CABINET</span>
+        <span class="pip" id="pipPower"><span class="dot"></span>POWER</span>
+        <span class="pip" id="pipDoor"><span class="dot"></span>DOOR</span>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <span id="timer" aria-label="Elapsed time">00:00</span>
+      <button id="hintBtn" class="hud-btn" type="button" title="Request a contextual clue (H)">HINT</button>
+      <button id="soundBtn" class="hud-btn" type="button" title="Toggle synthesized audio (M)">SFX: ON</button>
+      <button id="resetBtn" class="hud-btn" type="button" title="Restart studio">RESET</button>
+    </div>
+  </header>
+
+  <!-- Floating Cursor Label -->
+  <div id="hoverLabel" aria-hidden="true"></div>
+
+  <!-- Bottom Narration & Inventory Dock -->
+  <div id="bottomDock">
+    <div id="narration" role="status" aria-live="polite">
+      <div id="narrationText">Click the amber banker's lamp, inspect the room, or examine the steel door.</div>
+      <div id="narrationHint"></div>
+    </div>
+    <nav id="inventory" aria-label="Inventory">
+      <span class="inv-label">ITEMS</span>
+      <div id="inventorySlots" style="display:flex;gap:clamp(8px,0.85cqi,14px);"></div>
+    </nav>
+  </div>
+
+  <!-- Opening Narrative Overlay -->
+  <section id="openingModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="openTitle">
+    <div class="card">
+      <div class="on-air-pill">● DEAD AIR · 88.3 FM</div>
+      <h1 id="openTitle" class="card-title">W-NUL 88.3 FM — STUDIO B</h1>
+      <p class="card-body">You wake with your forehead against the mixing console, headphones hissing softly around your neck.</p>
+      <p class="card-body">Outside the soundproof glass, rain washes over a city with no moving lights.</p>
+      <p class="card-body">Behind you, the studio door is sealed by an electronic keypad.</p>
+      <p class="card-body" style="color:var(--amber-soft);font-style:italic;margin-top:0.8em;">Find a way off the air—before the silence swallows the room.</p>
+      <div class="btn-row">
+        <button id="startBtn" class="btn primary" type="button">Begin Broadcast</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Generic Close-Up Inspection Modal (Clues, Breaker, Tape Deck) -->
+  <section id="inspectModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="inspectTitle">
+    <div class="card">
+      <div id="inspectEyebrow" class="card-eyebrow">STUDIO INSPECTION</div>
+      <h2 id="inspectTitle" class="card-title">OBJECT</h2>
+      <div id="inspectVisual" class="card-visual hidden"></div>
+      <div id="inspectExtra"></div>
+      <p id="inspectBody" class="card-body"></p>
+      <div id="inspectActions" class="btn-row"></div>
+    </div>
+  </section>
+
+  <!-- 4-Digit Door Keypad Modal -->
+  <section id="keypadModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="keypadTitle">
+    <div id="keypadCard" class="card">
+      <div class="card-eyebrow">MAGNETIC LOCK · STUDIO B</div>
+      <h2 id="keypadTitle" class="card-title">DOOR KEYPAD</h2>
+      <div class="keypad-leds" id="keypadLeds" aria-hidden="true">
+        <span class="kp-led"></span>
+        <span class="kp-led"></span>
+        <span class="kp-led"></span>
+        <span class="kp-led"></span>
+      </div>
+      <div id="keypadDisplay" aria-live="polite">----</div>
+      <div id="keypadGrid"></div>
+      <div id="keypadMsg">Heavy acoustic steel. A four-digit keypad glows softly beside the frame.</div>
+      <div class="btn-row" style="margin-top:0.9em;">
+        <button id="keypadCloseBtn" class="btn" type="button">Step Back</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ending Narrative Overlay -->
+  <section id="endingModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="endingTitle">
+    <div class="card">
+      <div class="card-eyebrow" style="color:var(--emerald);">BROADCAST ENDED · DOOR UNLOCKED</div>
+      <h2 id="endingTitle" class="card-title">SILENCE</h2>
+      <p class="card-body">The heavy steel door swings inward. There is no captor in the hall. Only emergency lights, settled dust, and an untouched corridor.</p>
+      <p class="card-body quote">Taped inside the doorframe, in your own hand: "In case you forget again—the evacuation ended three nights ago. You locked this door yourself. Keep the loop running until you're ready."</p>
+      <p class="card-body">The tape reel coasts to a stop. The crimson ON AIR sign fades to black. For the first time in seventy-two hours, you let the silence last—and step out into the quiet city.</p>
+      <div class="signal-lost">— SIGNAL LOST —</div>
+      <div class="stats-row">
+        <span>TIME <b id="statTime">00:00</b></span>
+        <span>HINTS <b id="statHints">0</b></span>
+        <span>LOCKS <b>3 / 3</b></span>
+      </div>
+      <div class="btn-row">
+        <button id="viewRoomBtn" class="btn" type="button">Inspect Open Door</button>
+        <button id="playAgainBtn" class="btn emerald" type="button">Play Again</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ---------- Deterministic PRNG for visual scene details ---------- */
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function buildSceneDetails() {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const el = (tag, attrs = {}) => {
+      const node = document.createElementNS(svgNS, tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+      return node;
+    };
+
+    // Floor perspective planks
+    const planks = document.getElementById('floorPlanks');
+    for (let i = -4; i <= 16; i++) {
+      const xTop = 420 + i * 76;
+      const xBot = (xTop - 800) * 1.92 + 800;
+      planks.appendChild(el('line', { x1: xTop, y1: 646, x2: xBot, y2: 900 }));
+    }
+    [682, 728, 782, 846].forEach(y => {
+      planks.appendChild(el('line', { x1: 0, y1: y, x2: 1600, y2: y, 'stroke-opacity': 0.25 }));
+    });
+
+    // Distant blacked-out skyline towers
+    const rng = mulberry32(883042);
+    const back = document.getElementById('skylineBack');
+    const front = document.getElementById('skylineFront');
+    let bx = 66;
+    while (bx < 465) {
+      const w = 22 + Math.floor(rng() * 34);
+      const h = 150 + Math.floor(rng() * 210);
+      back.appendChild(el('rect', { x: bx, y: 610 - h, width: w, height: h }));
+      bx += w - 2 + Math.floor(rng() * 12);
+    }
+    let fx = 62;
+    while (fx < 470) {
+      const w = 26 + Math.floor(rng() * 42);
+      const h = 95 + Math.floor(rng() * 185);
+      front.appendChild(el('rect', { x: fx, y: 632 - h, width: w, height: h }));
+      // Very rare dim dark-blue emergency reflection squares (no warm lights to keep city evacuated)
+      if (rng() > 0.68) {
+        front.appendChild(el('rect', {
+          x: fx + 6, y: 642 - h + Math.floor(rng() * 24),
+          width: 4, height: 3, fill: '#2c4c78', opacity: '0.32'
+        }));
+      }
+      fx += w - 3 + Math.floor(rng() * 10);
+    }
+
+    // Rain streaks across two depth planes
+    const rA = document.getElementById('rainLayerA');
+    const rB = document.getElementById('rainLayerB');
+    for (let i = 0; i < 64; i++) {
+      const x = 60 + rng() * 430;
+      const y = 30 + rng() * 620;
+      const len = 24 + rng() * 38;
+      rA.appendChild(el('line', {
+        x1: x, y1: y, x2: x - len * 0.28, y2: y + len,
+        stroke: '#9ad8ff', 'stroke-opacity': (0.14 + rng() * 0.22).toFixed(2),
+        'stroke-width': (0.8 + rng() * 0.8).toFixed(1)
+      }));
+    }
+    for (let i = 0; i < 42; i++) {
+      const x = 60 + rng() * 430;
+      const y = 20 + rng() * 640;
+      const len = 18 + rng() * 28;
+      rB.appendChild(el('line', {
+        x1: x, y1: y, x2: x - len * 0.26, y2: y + len,
+        stroke: '#64b8ff', 'stroke-opacity': (0.12 + rng() * 0.16).toFixed(2),
+        'stroke-width': '0.9'
+      }));
+    }
+
+    // Wall clock minute ticks (stay cleanly outside the numerals)
+    const ticks = document.getElementById('clockTicks');
+    for (let i = 0; i < 12; i++) {
+      const ang = (i * 30) * Math.PI / 180;
+      const r1 = i % 3 === 0 ? 40 : 41;
+      const r2 = 44.5;
+      ticks.appendChild(el('line', {
+        x1: 696 + Math.sin(ang) * r1,
+        y1: 176 - Math.cos(ang) * r1,
+        x2: 696 + Math.sin(ang) * r2,
+        y2: 176 - Math.cos(ang) * r2,
+        stroke: '#2b2217',
+        'stroke-width': i % 3 === 0 ? 2.4 : 1.1
+      }));
+    }
+
+    // Mixing console fader tracks + caps + channel LEDs
+    const bank = document.getElementById('faderBank');
+    const leds = document.getElementById('consoleLeds');
+    const faderHeights = [0.68, 0.42, 0.78, 0.56, 0.36, 0.82, 0.48, 0.62];
+    for (let i = 0; i < 8; i++) {
+      const x = 740 + i * 24;
+      bank.appendChild(el('line', { x1: x, y1: 498, x2: x, y2: 544, stroke: '#0c0f16', 'stroke-width': 3.5 }));
+      const cy = 500 + (1 - faderHeights[i]) * 38;
+      bank.appendChild(el('rect', { x: x - 6, y: cy - 4, width: 12, height: 8, rx: 1.5, fill: i === 2 || i === 5 ? '#e0a23f' : '#c9d2de', stroke: '#10141c', 'stroke-width': 1 }));
+      leds.appendChild(el('circle', { cx: x, cy: 493, r: 2.2, fill: '#2c3442', class: 'power-off-only' }));
+      leds.appendChild(el('circle', {
+        cx: x, cy: 493, r: 2.4,
+        fill: i === 5 ? '#ff5566' : '#3be0a4',
+        class: 'power-on-only'
+      }));
+    }
+
+    // Subtle floating dust particles across studio beams
+    const dust = document.getElementById('dustLayer');
+    for (let i = 0; i < 34; i++) {
+      const cx = 140 + rng() * 1240;
+      const cy = 120 + rng() * 580;
+      const r = 0.8 + rng() * 1.6;
+      const warm = cx > 480 && cx < 780;
+      dust.appendChild(el('circle', {
+        cx: cx.toFixed(1), cy: cy.toFixed(1), r: r.toFixed(1),
+        fill: warm ? '#ffd88c' : '#a8d5ff',
+        opacity: (0.18 + rng() * 0.42).toFixed(2)
+      }));
+    }
+  }
+
+  /* ---------- Exact Authoritative Copy (Gemini Edition) ---------- */
+  const COPY = {
+    items: {
+      key:  { name: 'Brass Key',   desc: 'Tarnished and warm from the bulb.', icon: '#ico-key', img: 'item-key.jpg' },
+      fuse: { name: 'Glass Fuse',  desc: 'Intact filament. Rated for the main console.', icon: '#ico-fuse', img: 'item-fuse.jpg' },
+      tape: { name: 'Master Tape', desc: 'Labeled "LOOP #04 — DO NOT ERASE."', icon: '#ico-tape', img: 'item-tape.jpg' }
+    },
+    lampPull: 'The pull-chain feels unusually heavy. Tied to the end is a small brass key.',
+    lampIdle: 'A pool of amber light over an empty desk.',
+    cabLocked: 'Padlocked shut. The brass keyhole is worn smooth from daily use.',
+    cabOpen: 'The padlock clicks open. Inside: a spare glass fuse and a heavy reel of master tape.',
+    cabAlready: 'The tape cabinet hangs open. Inside are only empty cardboard sleeves.',
+    breakerDead: 'Dead circuit. One glass fuse is shattered inside its blackened clip.',
+    breakerFixed: 'A deep hum vibrates through the floor. Studio power is back online.',
+    deckNoPower: "Cold steel reels. It won't budge without power.",
+    deckNeedTape: 'Powered and waiting. The steel spindles are empty—it needs a reel of master tape.',
+    deckPlay: 'Static cracks open into a familiar, hurried voice: "Sign-off protocol—the hour we froze, the needle\'s peak, the last gold spin, the only light left outside."',
+    clock: 'Stopped dead at 3:00. The second hand twitches once, then gives up.',
+    consoleOff: 'Dead glass and silent faders. Every needle rests at zero.',
+    consoleOn: 'Amber backlight floods the dial. The main VU needle is pinned hard at 6.',
+    vinyl: "Four velvet frames for the station's greatest nights. Only 1 gold record still hangs inside.",
+    window: 'Forty-two floors above a blacked-out city. Across the rain, a dying rooftop sign flickers a lone "9".',
+    onAirOff: 'Dark glass above the door. For once, nobody is listening.',
+    onAirOn: 'Burning crimson. Broadcasting static to an empty skyline.',
+    micNote: 'A yellow note clings to the mic stand: "Don\'t let the silence last sixty seconds." Odd—it looks just like your handwriting.',
+    doorLocked: 'Heavy acoustic steel. A four-digit keypad glows softly beside the frame.',
+    doorWrong: 'A flat red buzz. The dead air stays locked inside.',
+    doorRight: 'Green light. The magnetic bolt drops with a hollow thud—and the ON AIR sign dies.'
+  };
+
+  /* ---------- WebAudio Synthesizer (zero external assets) ---------- */
+  const audio = {
+    ctx: null,
+    master: null,
+    humGain: null,
+    rainGain: null,
+    enabled: true,
+
+    init() {
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        this.syncAmbience();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.enabled ? 0.55 : 0;
+      this.master.connect(this.ctx.destination);
+
+      // Gentle filtered rain noise loop
+      const len = this.ctx.sampleRate * 2;
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        data[i] = (lastOut + 0.03 * white) / 1.03;
+        lastOut = data[i];
+      }
+      const rainSrc = this.ctx.createBufferSource();
+      rainSrc.buffer = buf;
+      rainSrc.loop = true;
+      const rainFilter = this.ctx.createBiquadFilter();
+      rainFilter.type = 'bandpass';
+      rainFilter.frequency.value = 1100;
+      rainFilter.Q.value = 0.6;
+      this.rainGain = this.ctx.createGain();
+      this.rainGain.gain.value = 0.04;
+      rainSrc.connect(rainFilter).connect(this.rainGain).connect(this.master);
+      rainSrc.start();
+
+      // Subtle studio electrical hum (ramps up when power is ON, silent after escape)
+      const humOsc = this.ctx.createOscillator();
+      humOsc.type = 'triangle';
+      humOsc.frequency.value = 60;
+      const humFilter = this.ctx.createBiquadFilter();
+      humFilter.type = 'lowpass';
+      humFilter.frequency.value = 180;
+      this.humGain = this.ctx.createGain();
+      this.humGain.gain.value = 0;
+      humOsc.connect(humFilter).connect(this.humGain).connect(this.master);
+      humOsc.start();
+
+      this.syncAmbience();
+    },
+
+    syncAmbience() {
+      if (!this.ctx || !this.master) return;
+      const now = this.ctx.currentTime;
+      this.master.gain.setTargetAtTime(this.enabled ? 0.55 : 0, now, 0.06);
+      if (this.humGain) {
+        const wantHum = S.powerOn && !S.doorOpen ? 0.045 : 0;
+        this.humGain.gain.setTargetAtTime(wantHum, now, 0.25);
+      }
+      if (this.rainGain) {
+        this.rainGain.gain.setTargetAtTime(S.doorOpen ? 0.015 : 0.04, now, 0.35);
+      }
+    },
+
+    tone(freq, dur = 0.14, type = 'sine', vol = 0.22, slideTo = null, delay = 0) {
+      if (!this.ctx || !this.enabled) return;
+      const t = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(vol, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(gain).connect(this.master);
+      osc.start(t);
+      osc.stop(t + dur + 0.04);
+    },
+
+    noise(dur = 0.16, freq = 1400, vol = 0.15, delay = 0) {
+      if (!this.ctx || !this.enabled) return;
+      const t = this.ctx.currentTime + delay;
+      const len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = freq;
+      const gain = this.ctx.createGain();
+      gain.gain.value = vol;
+      src.connect(filter).connect(gain).connect(this.master);
+      src.start(t);
+    },
+
+    click()   { this.noise(0.045, 2200, 0.1); this.tone(680, 0.04, 'triangle', 0.07); },
+    pull()    { this.noise(0.05, 3400, 0.14); this.noise(0.06, 2600, 0.14, 0.09); this.tone(1180, 0.22, 'sine', 0.18, null, 0.12); this.tone(1560, 0.26, 'sine', 0.14, null, 0.2); },
+    locked()  { this.tone(190, 0.1, 'triangle', 0.16, 130); this.noise(0.06, 900, 0.14, 0.02); },
+    unlock()  { this.noise(0.08, 3000, 0.2); this.tone(440, 0.14, 'triangle', 0.18, null, 0.06); this.tone(660, 0.18, 'triangle', 0.18, null, 0.15); this.tone(880, 0.26, 'sine', 0.16, null, 0.24); },
+    powerUp() { this.noise(0.18, 2800, 0.22); this.tone(82, 0.72, 'sawtooth', 0.12, 165, 0.05); this.tone(240, 0.45, 'triangle', 0.12, 420, 0.16); this.syncAmbience(); },
+    tape()    { this.noise(0.45, 1650, 0.18); this.tone(310, 0.12, 'triangle', 0.09, 280, 0.15); this.tone(390, 0.09, 'triangle', 0.08, 350, 0.34); },
+    beep(d)   { this.tone(540 + Number(d) * 42, 0.08, 'sine', 0.14); },
+    error()   { this.tone(118, 0.34, 'sawtooth', 0.18, 108); this.tone(154, 0.34, 'sawtooth', 0.14, 146); },
+    wrongUse(){ this.tone(220, 0.12, 'triangle', 0.12, 165); },
+    doorOpen(){
+      this.tone(587, 0.14, 'sine', 0.16);
+      this.tone(880, 0.28, 'sine', 0.18, null, 0.1);
+      this.noise(0.32, 460, 0.24, 0.24);
+      this.tone(96, 0.58, 'sine', 0.22, 48, 0.26);
+      this.syncAmbience();
+    }
+  };
+
+  /* ---------- Game State ---------- */
+  const DOOR_CODE = '3619';
+
+  const freshState = () => ({
+    started: false,
+    hasKey: false,
+    keyUsed: false,
+    cabinetOpen: false,
+    hasFuse: false,
+    fuseUsed: false,
+    powerOn: false,
+    hasTape: false,
+    tapeLoaded: false,
+    tapePlayed: false,
+    doorOpen: false,
+    selected: null,
+    hintsUsed: 0,
+    elapsedSec: 0,
+    keypadVal: '',
+    keypadLocked: false,
+    narration: "Click the amber banker's lamp, inspect the room, or examine the steel door.",
+    narrationHint: ''
+  });
+
+  let S = freshState();
+  let timerHandle = null;
+  let endingTimer = null;
+
+  const $ = sel => document.querySelector(sel);
+
+  /* ---------- Rendering & UI Sync ---------- */
+  function formatTime(sec) {
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function say(text, hint = '') {
+    S.narration = text;
+    S.narrationHint = hint;
+    const box = $('#narration');
+    $('#narrationText').textContent = text;
+    $('#narrationHint').textContent = hint;
+    box.classList.remove('pulse');
+    void box.offsetWidth;
+    box.classList.add('pulse');
+  }
+
+  function render() {
+    document.body.dataset.power = String(S.powerOn);
+    document.body.dataset.cabinet = String(S.cabinetOpen);
+    document.body.dataset.hasKey = String(S.hasKey);
+    document.body.dataset.tapeLoaded = String(S.tapeLoaded);
+    document.body.dataset.escaped = String(S.doorOpen);
+    document.body.dataset.selectedItem = String(Boolean(S.selected));
+
+    const openCount = (S.cabinetOpen ? 1 : 0) + (S.powerOn ? 1 : 0) + (S.doorOpen ? 1 : 0);
+    $('#locksCounter').textContent = `${openCount} / 3 LOCKS`;
+    $('#pipCabinet').classList.toggle('done', S.cabinetOpen);
+    $('#pipPower').classList.toggle('done', S.powerOn);
+    $('#pipDoor').classList.toggle('done', S.doorOpen);
+    $('#timer').textContent = formatTime(S.elapsedSec);
+    $('#soundBtn').textContent = audio.enabled ? 'SFX: ON' : 'SFX: OFF';
+    $('#soundBtn').classList.toggle('muted', !audio.enabled);
+
+    // Update dynamic hover labels
+    $('#cabinetObj').dataset.label = S.cabinetOpen ? 'Tape Cabinet · Open' : 'Tape Cabinet · Padlocked';
+    $('#breakerObj').dataset.label = S.powerOn ? 'Breaker Box · Online' : 'Breaker Box · Dead Circuit';
+    $('#tapeDeckObj').dataset.label = !S.powerOn ? 'Reel-to-Reel Deck · No Power' : (S.tapeLoaded ? 'Reel-to-Reel Deck · Replay Loop #04' : 'Reel-to-Reel Deck · Ready');
+    $('#onAirObj').dataset.label = (S.powerOn && !S.doorOpen) ? 'ON AIR · Broadcasting' : 'ON AIR · Off';
+    $('#doorObj').dataset.label = S.doorOpen ? 'Studio Door · Open' : 'Acoustic Steel Door · Sealed';
+
+    $('#narrationText').textContent = S.narration;
+    $('#narrationHint').textContent = S.narrationHint;
+
+    renderInventory();
+    audio.syncAmbience();
+  }
+
+  function renderInventory() {
+    const slotsEl = $('#inventorySlots');
+    const defs = [
+      { id: 'key',  have: S.hasKey,  used: S.keyUsed,  num: 'I' },
+      { id: 'fuse', have: S.hasFuse, used: S.fuseUsed, num: 'II' },
+      { id: 'tape', have: S.hasTape, used: S.tapeLoaded, num: 'III' }
+    ];
+    slotsEl.innerHTML = defs.map(d => {
+      const info = COPY.items[d.id];
+      if (!d.have) {
+        return `<div class="slot" aria-label="Empty slot ${d.num}">
+          <span style="opacity:0.45;font-weight:700;">${d.num}</span>
+          <span class="slot-meta"><span class="slot-name" style="opacity:0.35;">EMPTY</span></span>
+        </div>`;
+      }
+      const isSelected = S.selected === d.id && !d.used;
+      const cls = `slot filled ${d.used ? 'used' : ''} ${isSelected ? 'selected' : ''}`;
+      const tag = d.used ? 'USED ✓' : (isSelected ? 'SELECTED' : 'CLICK TO USE');
+      return `<button type="button" class="${cls}" data-item="${d.id}"
+        ${d.used ? 'disabled' : ''}
+        title="${info.name} — ${info.desc}"
+        aria-pressed="${isSelected}">
+        <img src="${info.img}" alt="" />
+        <span class="slot-meta">
+          <span class="slot-name">${info.name}</span>
+          <span class="slot-tag">${tag}</span>
+        </span>
+      </button>`;
+    }).join('');
+
+    slotsEl.querySelectorAll('button[data-item]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        audio.init();
+        const id = btn.dataset.item;
+        if (S.selected === id) {
+          S.selected = null;
+          audio.click();
+          say(`Put away ${COPY.items[id].name}.`);
+        } else {
+          S.selected = id;
+          audio.click();
+          say(`${COPY.items[id].name} — ${COPY.items[id].desc}`, 'Click a studio object to use it.');
+        }
+        renderInventory();
+        document.body.dataset.selectedItem = String(Boolean(S.selected));
+      });
+    });
+  }
+
+  /* ---------- Modals ---------- */
+  function hideAllModals() {
+    ['#inspectModal', '#keypadModal', '#endingModal'].forEach(sel => $(sel).classList.add('hidden'));
+  }
+
+  function showInspect({ eyebrow, title, visualSvg = '', extraHtml = '', body, actions = [], dock = '' }) {
+    hideAllModals();
+    const modal = $('#inspectModal');
+    modal.className = `modal ${dock}`.trim();
+    $('#inspectEyebrow').textContent = eyebrow;
+    $('#inspectTitle').textContent = title;
+    const vis = $('#inspectVisual');
+    if (visualSvg) {
+      vis.innerHTML = visualSvg;
+      vis.classList.remove('hidden');
+    } else {
+      vis.innerHTML = '';
+      vis.classList.add('hidden');
+    }
+    $('#inspectExtra').innerHTML = extraHtml;
+    $('#inspectBody').textContent = body;
+    const act = $('#inspectActions');
+    act.innerHTML = '';
+    actions.forEach(a => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `btn ${a.cls || ''}`;
+      b.textContent = a.label;
+      b.onclick = () => { audio.init(); a.onClick(); };
+      act.appendChild(b);
+    });
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'btn';
+    closeBtn.textContent = 'Close';
+    closeBtn.onclick = () => { audio.init(); audio.click(); $('#inspectModal').classList.add('hidden'); };
+    act.appendChild(closeBtn);
+    $('#inspectModal').classList.remove('hidden');
+  }
+
+  /* ---------- Rich Close-Up Clue SVGs ---------- */
+  const CLUE_SVGS = {
+    clock: `<svg viewBox="0 0 360 175" xmlns="http://www.w3.org/2000/svg">
+      <rect width="360" height="175" fill="#0d1420"/>
+      <circle cx="180" cy="88" r="70" fill="#d9a84f"/>
+      <circle cx="180" cy="88" r="61" fill="#18202c"/>
+      <circle cx="180" cy="88" r="56" fill="#f0e6d0"/>
+      <text x="180" y="52" text-anchor="middle" fill="#1e1810" font-family="Menlo,monospace" font-weight="800" font-size="18">12</text>
+      <text x="219" y="95" text-anchor="middle" fill="#a81d22" font-family="Menlo,monospace" font-weight="900" font-size="22">3</text>
+      <text x="180" y="132" text-anchor="middle" fill="#1e1810" font-family="Menlo,monospace" font-weight="800" font-size="18">6</text>
+      <text x="141" y="95" text-anchor="middle" fill="#1e1810" font-family="Menlo,monospace" font-weight="800" font-size="18">9</text>
+      <line x1="180" y1="88" x2="180" y2="45" stroke="#1b150f" stroke-width="5" stroke-linecap="round"/>
+      <line x1="180" y1="88" x2="213" y2="88" stroke="#1b150f" stroke-width="6.5" stroke-linecap="round"/>
+      <line x1="180" y1="98" x2="185" y2="41" stroke="#c82333" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="180" cy="88" r="6" fill="#2c241b"/>
+    </svg>`,
+
+    vuOn: `<svg viewBox="0 0 360 175" xmlns="http://www.w3.org/2000/svg">
+      <rect width="360" height="175" fill="#10151e"/>
+      <rect x="26" y="18" width="308" height="139" rx="8" fill="#1d2430" stroke="#536178" stroke-width="3"/>
+      <rect x="38" y="30" width="284" height="115" rx="4" fill="url(#vuGlow)"/>
+      <path d="M74 120 A128 128 0 0 1 244 74" fill="none" stroke="#1f160d" stroke-width="4"/>
+      <path d="M244 74 A128 128 0 0 1 296 108" fill="none" stroke="#b51928" stroke-width="6"/>
+      <text x="78" y="102" fill="#261b10" font-family="Menlo,monospace" font-size="15" font-weight="800">0</text>
+      <text x="128" y="68" fill="#261b10" font-family="Menlo,monospace" font-size="15" font-weight="800">2</text>
+      <text x="180" y="56" fill="#261b10" font-family="Menlo,monospace" font-size="15" font-weight="800">4</text>
+      <text x="252" y="69" fill="#8f0f1d" font-family="Menlo,monospace" font-size="28" font-weight="900">6</text>
+      <text x="180" y="108" text-anchor="middle" fill="#2a1d11" font-family="Menlo,monospace" font-size="18" font-weight="900" opacity="0.8">VU</text>
+      <line x1="180" y1="138" x2="255" y2="54" stroke="#c81e2c" stroke-width="4.5" stroke-linecap="round"/>
+      <circle cx="180" cy="138" r="11" fill="#181d26"/>
+    </svg>`,
+
+    vuOff: `<svg viewBox="0 0 360 175" xmlns="http://www.w3.org/2000/svg">
+      <rect width="360" height="175" fill="#10151e"/>
+      <rect x="26" y="18" width="308" height="139" rx="8" fill="#1d2430" stroke="#3c4759" stroke-width="3"/>
+      <rect x="38" y="30" width="284" height="115" rx="4" fill="#1c2028"/>
+      <path d="M74 120 A128 128 0 0 1 244 74" fill="none" stroke="#454d5c" stroke-width="3"/>
+      <text x="78" y="102" fill="#5e6878" font-family="Menlo,monospace" font-size="15" font-weight="700">0</text>
+      <text x="180" y="108" text-anchor="middle" fill="#464f5e" font-family="Menlo,monospace" font-size="18" font-weight="800">VU</text>
+      <line x1="180" y1="138" x2="82" y2="82" stroke="#5c282e" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="180" cy="138" r="11" fill="#131820"/>
+    </svg>`,
+
+    vinyl: `<svg viewBox="0 0 360 150" xmlns="http://www.w3.org/2000/svg">
+      <rect width="360" height="150" fill="#11151f"/>
+      ${[0,1,2,3].map(i => {
+        const x = 18 + i * 84;
+        const gold = i === 2;
+        return `<g transform="translate(${x},22)">
+          <rect width="72" height="104" rx="3" fill="#1d0f1a" stroke="${gold ? '#e8b954' : '#5e492b'}" stroke-width="3"/>
+          ${gold
+            ? `<circle cx="36" cy="48" r="24" fill="#f0c14b" stroke="#fff3be" stroke-width="1.2"/>
+               <circle cx="36" cy="48" r="17" fill="none" stroke="#9c6c13" stroke-width="1"/>
+               <circle cx="36" cy="48" r="8" fill="#9c1f2e"/>
+               <circle cx="36" cy="48" r="2" fill="#1a0d15"/>`
+            : `<circle cx="36" cy="48" r="22" fill="none" stroke="#361c30" stroke-width="2" stroke-dasharray="4 4"/>
+               <circle cx="36" cy="48" r="2.2" fill="#59354f"/>`}
+          <rect x="18" y="84" width="36" height="8" rx="1" fill="${gold ? '#d4a342' : '#4a3a26'}"/>
+        </g>`;
+      }).join('')}
+    </svg>`,
+
+    window: `<svg viewBox="0 0 360 175" xmlns="http://www.w3.org/2000/svg">
+      <rect width="360" height="175" fill="#071429"/>
+      <rect x="0" y="96" width="58" height="79" fill="#040b18"/>
+      <rect x="52" y="72" width="66" height="103" fill="#050e1f"/>
+      <rect x="128" y="108" width="98" height="67" fill="#040b18"/>
+      <rect x="240" y="82" width="54" height="93" fill="#050e1f"/>
+      <rect x="290" y="64" width="70" height="111" fill="#040b18"/>
+      <circle cx="177" cy="70" r="62" fill="#2bd9ff" opacity="0.24"/>
+      <text x="177" y="110" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-weight="700" font-size="114" fill="none" stroke="#36e4ff" stroke-width="8">9</text>
+      <text x="177" y="110" text-anchor="middle" font-family="'Helvetica Neue',Arial,sans-serif" font-weight="700" font-size="114" fill="none" stroke="#e8fcff" stroke-width="2.6">9</text>
+      <g stroke="#8ed2ff" stroke-opacity="0.24" stroke-width="1">
+        <line x1="40" y1="8" x2="26" y2="54"/><line x1="112" y1="16" x2="98" y2="70"/>
+        <line x1="264" y1="10" x2="246" y2="68"/><line x1="322" y1="24" x2="306" y2="86"/>
+      </g>
+    </svg>`,
+
+    breakerDead: `<svg viewBox="0 0 360 150" xmlns="http://www.w3.org/2000/svg">
+      <rect width="360" height="150" fill="#121821"/>
+      <rect x="44" y="18" width="272" height="114" rx="6" fill="#222a36" stroke="#47556b" stroke-width="2.5"/>
+      <rect x="66" y="42" width="28" height="66" rx="3" fill="#b88d3e"/>
+      <rect x="266" y="42" width="28" height="66" rx="3" fill="#b88d3e"/>
+      <circle cx="180" cy="75" r="40" fill="#090808" opacity="0.55"/>
+      <path d="M94 56 L142 62 L132 82 L152 96 L94 94 Z" fill="#8fb8cc" opacity="0.35"/>
+      <path d="M266 56 L220 66 L228 84 L208 95 L266 94 Z" fill="#8fb8cc" opacity="0.35"/>
+      <line x1="142" y1="68" x2="218" y2="78" stroke="#222" stroke-width="3" stroke-dasharray="6 9"/>
+      <text x="180" y="124" text-anchor="middle" fill="#ff6675" font-family="Menlo,monospace" font-size="11" letter-spacing="2">CIRCUIT OPEN · SHATTERED FUSE</text>
+    </svg>`,
+
+    breakerLive: `<svg viewBox="0 0 360 150" xmlns="http://www.w3.org/2000/svg">
+      <rect width="360" height="150" fill="#121821"/>
+      <rect x="44" y="18" width="272" height="114" rx="6" fill="#222a36" stroke="#3be0a4" stroke-width="2.5"/>
+      <rect x="66" y="42" width="28" height="66" rx="3" fill="#e6b95e"/>
+      <rect x="266" y="42" width="28" height="66" rx="3" fill="#e6b95e"/>
+      <rect x="94" y="49" width="172" height="52" fill="rgba(160,240,255,0.22)" stroke="#8ae6ff" stroke-width="2"/>
+      <path d="M94 75 L138 66 L180 84 L222 66 L266 75" fill="none" stroke="#fff3c4" stroke-width="4" stroke-linecap="round"/>
+      <text x="180" y="124" text-anchor="middle" fill="#3be0a4" font-family="Menlo,monospace" font-size="11" letter-spacing="2">MAIN POWER · ONLINE</text>
+    </svg>`,
+
+    micNote: `<svg viewBox="0 0 360 155" xmlns="http://www.w3.org/2000/svg">
+      <rect width="360" height="155" fill="#131924"/>
+      <g transform="translate(112,16) rotate(-3)">
+        <polygon points="0,0 136,0 136,104 114,124 0,124" fill="#ffe26a" stroke="#b59624" stroke-width="2"/>
+        <polygon points="114,124 136,104 114,104" fill="#cfa92d"/>
+        <text x="68" y="42" text-anchor="middle" fill="#2f260c" font-family="Georgia,serif" font-style="italic" font-size="15">Don't let the</text>
+        <text x="68" y="64" text-anchor="middle" fill="#2f260c" font-family="Georgia,serif" font-style="italic" font-size="15">silence last</text>
+        <text x="68" y="88" text-anchor="middle" fill="#7a1b1b" font-family="Georgia,serif" font-weight="700" font-style="italic" font-size="16">sixty seconds.</text>
+      </g>
+    </svg>`
+  };
+
+  /* ---------- Actions ---------- */
+  function installFuse() {
+    S.fuseUsed = true;
+    S.powerOn = true;
+    S.selected = null;
+    audio.powerUp();
+    say(COPY.breakerFixed, 'ON AIR is burning crimson. The VU needle is pinned at 6.');
+    render();
+    $('#inspectModal').classList.add('hidden');
+  }
+
+  function playTape() {
+    if (!S.tapeLoaded) {
+      S.tapeLoaded = true;
+      S.selected = null;
+    }
+    S.tapePlayed = true;
+    audio.tape();
+    say(COPY.deckPlay, 'Check the room in the order the tape names.');
+    render();
+    showInspect({
+      eyebrow: 'LOOP #04 — DO NOT ERASE',
+      title: 'SIGN-OFF PROTOCOL',
+      dock: 'dock-bottom-left',
+      extraHtml: `
+        <div class="eq-bars" aria-hidden="true">
+          <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+          <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+        </div>
+        <div class="clue-sequence" aria-label="Sign-off sequence">
+          <span class="clue-chip">1. HOUR WE FROZE</span>
+          <span class="clue-arrow">→</span>
+          <span class="clue-chip">2. NEEDLE'S PEAK</span>
+          <span class="clue-arrow">→</span>
+          <span class="clue-chip">3. LAST GOLD SPIN</span>
+          <span class="clue-arrow">→</span>
+          <span class="clue-chip">4. ONLY LIGHT OUTSIDE</span>
+        </div>`,
+      body: COPY.deckPlay
+    });
+  }
+
+  const actions = {
+    lamp() {
+      if (!S.hasKey) {
+        S.hasKey = true;
+        audio.pull();
+        say(COPY.lampPull, 'Added to inventory: Brass Key.');
+        render();
+      } else {
+        audio.click();
+        say(COPY.lampIdle);
+      }
+    },
+
+    cabinet() {
+      if (S.cabinetOpen) {
+        audio.click();
+        say(COPY.cabAlready);
+        return;
+      }
+      if (S.selected === 'key') {
+        S.cabinetOpen = true;
+        S.keyUsed = true;
+        S.hasFuse = true;
+        S.hasTape = true;
+        S.selected = null;
+        audio.unlock();
+        say(COPY.cabOpen, 'Added: Glass Fuse and Master Tape.');
+        render();
+        return;
+      }
+      if (S.selected) {
+        audio.wrongUse();
+        say(`${COPY.items[S.selected].name} won't fit this padlock.`, 'Try selecting Brass Key.');
+        return;
+      }
+      audio.locked();
+      say(COPY.cabLocked, S.hasKey ? 'Select Brass Key in the tray below, then click the cabinet.' : 'Something brass might open this.');
+    },
+
+    breaker() {
+      if (S.powerOn) {
+        audio.click();
+        say(COPY.breakerFixed);
+        showInspect({
+          eyebrow: 'BREAKER PANEL · ONLINE',
+          title: 'MAIN POWER CIRCUIT',
+          visualSvg: CLUE_SVGS.breakerLive,
+          body: COPY.breakerFixed
+        });
+        return;
+      }
+      if (S.selected === 'fuse') {
+        installFuse();
+        return;
+      }
+      if (S.selected) {
+        audio.wrongUse();
+        say(`${COPY.items[S.selected].name} doesn't belong in the fuse clip.`, 'Select Glass Fuse instead.');
+        return;
+      }
+      audio.locked();
+      say(COPY.breakerDead, S.hasFuse ? 'Select Glass Fuse in the tray below, or install it from the panel.' : 'Find a spare glass fuse.');
+      showInspect({
+        eyebrow: 'BREAKER PANEL · DEAD',
+        title: 'MAIN POWER CIRCUIT',
+        visualSvg: CLUE_SVGS.breakerDead,
+        body: COPY.breakerDead,
+        actions: S.hasFuse ? [{ label: 'Insert Glass Fuse', cls: 'primary', onClick: installFuse }] : []
+      });
+    },
+
+    tapeDeck() {
+      if (!S.powerOn) {
+        if (S.selected === 'tape') {
+          audio.wrongUse();
+          say(COPY.deckNoPower, 'Restore studio power at the breaker box first.');
+          return;
+        }
+        audio.locked();
+        say(COPY.deckNoPower, 'Fix the breaker box before loading a reel.');
+        return;
+      }
+      if (S.tapeLoaded) {
+        playTape();
+        return;
+      }
+      if (S.selected === 'tape') {
+        playTape();
+        return;
+      }
+      if (S.selected) {
+        audio.wrongUse();
+        say(`${COPY.items[S.selected].name} cannot be loaded onto steel tape spindles.`, 'Select Master Tape.');
+        return;
+      }
+      audio.click();
+      say(COPY.deckNeedTape, S.hasTape ? 'Select Master Tape in the tray below, then click the deck.' : 'Find a reel of tape.');
+      if (S.hasTape) {
+        showInspect({
+          eyebrow: 'REEL-TO-REEL DECK · POWERED',
+          title: 'EMPTY SPINDLES',
+          body: COPY.deckNeedTape,
+          actions: [{ label: 'Load & Play Master Tape', cls: 'primary', onClick: playTape }]
+        });
+      }
+    },
+
+    clock() {
+      audio.click();
+      say(COPY.clock);
+      showInspect({
+        eyebrow: 'STUDIO WALL',
+        title: 'BROADCAST CLOCK',
+        visualSvg: CLUE_SVGS.clock,
+        body: COPY.clock
+      });
+    },
+
+    console() {
+      audio.click();
+      const body = S.powerOn ? COPY.consoleOn : COPY.consoleOff;
+      say(body);
+      showInspect({
+        eyebrow: S.powerOn ? 'MAIN CONSOLE · ONLINE' : 'MAIN CONSOLE · OFFLINE',
+        title: 'ANALOG VU METER',
+        visualSvg: S.powerOn ? CLUE_SVGS.vuOn : CLUE_SVGS.vuOff,
+        body
+      });
+    },
+
+    vinyl() {
+      audio.click();
+      say(COPY.vinyl);
+      showInspect({
+        eyebrow: 'STUDIO WALL',
+        title: 'VINYL DISPLAY',
+        visualSvg: CLUE_SVGS.vinyl,
+        body: COPY.vinyl
+      });
+    },
+
+    window() {
+      audio.click();
+      say(COPY.window);
+      showInspect({
+        eyebrow: '42ND FLOOR · RAIN',
+        title: 'SOUNDPROOF WINDOW',
+        visualSvg: CLUE_SVGS.window,
+        body: COPY.window
+      });
+    },
+
+    onAir() {
+      audio.click();
+      say((S.powerOn && !S.doorOpen) ? COPY.onAirOn : COPY.onAirOff);
+    },
+
+    micNote() {
+      audio.click();
+      say(COPY.micNote);
+      showInspect({
+        eyebrow: 'MIC STAND',
+        title: 'YELLOW STICKY NOTE',
+        visualSvg: CLUE_SVGS.micNote,
+        body: COPY.micNote
+      });
+    },
+
+    door() {
+      if (S.doorOpen) {
+        audio.click();
+        openEnding();
+        return;
+      }
+      if (S.selected) {
+        audio.wrongUse();
+        say(`${COPY.items[S.selected].name} won't open an electronic magnetic bolt.`, 'Use the four-digit keypad beside the door.');
+        return;
+      }
+      openKeypad();
+    },
+
+    keypad() {
+      if (S.doorOpen) {
+        audio.click();
+        openEnding();
+        return;
+      }
+      openKeypad();
+    }
+  };
+
+  /* ---------- Door Keypad Component ---------- */
+  function buildKeypadGrid() {
+    const grid = $('#keypadGrid');
+    const keys = ['1','2','3','4','5','6','7','8','9','CLR','0','⌫'];
+    grid.innerHTML = keys.map(k =>
+      `<button type="button" class="kp-btn ${/^\d$/.test(k) ? '' : 'fn'}" data-key="${k}" aria-label="${k === '⌫' ? 'Backspace' : (k === 'CLR' ? 'Clear' : k)}">${k}</button>`
+    ).join('');
+    grid.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-key]');
+      if (!btn) return;
+      audio.init();
+      pressKeypad(btn.dataset.key);
+    });
+  }
+
+  function renderKeypad(status = 'idle') {
+    const disp = $('#keypadDisplay');
+    const msg = $('#keypadMsg');
+    const leds = document.querySelectorAll('#keypadLeds .kp-led');
+    disp.classList.toggle('error', status === 'err');
+
+    if (status === 'err') {
+      disp.textContent = 'ERR!';
+      msg.textContent = COPY.doorWrong;
+      msg.className = 'err';
+      leds.forEach(l => { l.className = 'kp-led err'; });
+      return;
+    }
+    if (status === 'ok') {
+      disp.textContent = 'OPEN';
+      msg.textContent = COPY.doorRight;
+      msg.className = 'ok';
+      leds.forEach(l => { l.className = 'kp-led ok'; });
+      return;
+    }
+    disp.textContent = S.keypadVal.padEnd(4, '-');
+    msg.textContent = COPY.doorLocked;
+    msg.className = '';
+    leds.forEach((l, i) => {
+      l.className = i < S.keypadVal.length ? 'kp-led filled' : 'kp-led';
+    });
+  }
+
+  function openKeypad() {
+    hideAllModals();
+    S.keypadVal = '';
+    S.keypadLocked = false;
+    say(COPY.doorLocked);
+    renderKeypad('idle');
+    $('#keypadModal').classList.remove('hidden');
+  }
+
+  function submitKeypadCode() {
+    if (S.keypadVal.length < 4) {
+      $('#keypadMsg').textContent = 'Enter all four digits.';
+      $('#keypadMsg').className = 'err';
+      audio.wrongUse();
+      return;
+    }
+    S.keypadLocked = true;
+    if (S.keypadVal === DOOR_CODE) {
+      renderKeypad('ok');
+      say(COPY.doorRight);
+      audio.doorOpen();
+      setTimeout(() => {
+        $('#keypadModal').classList.add('hidden');
+        S.doorOpen = true;
+        S.selected = null;
+        stopTimer();
+        render();
+        endingTimer = setTimeout(openEnding, 1300);
+      }, 480);
+    } else {
+      renderKeypad('err');
+      say(COPY.doorWrong);
+      audio.error();
+      const card = $('#keypadCard');
+      card.classList.remove('shake');
+      void card.offsetWidth;
+      card.classList.add('shake');
+      setTimeout(() => {
+        S.keypadVal = '';
+        S.keypadLocked = false;
+        renderKeypad('idle');
+      }, 700);
+    }
+  }
+
+  function pressKeypad(k) {
+    if (S.keypadLocked || $('#keypadModal').classList.contains('hidden')) return;
+    if (k === 'CLR') {
+      S.keypadVal = '';
+      audio.click();
+      renderKeypad('idle');
+      return;
+    }
+    if (k === '⌫') {
+      S.keypadVal = S.keypadVal.slice(0, -1);
+      audio.click();
+      renderKeypad('idle');
+      return;
+    }
+    if (/^\d$/.test(k) && S.keypadVal.length < 4) {
+      S.keypadVal += k;
+      audio.beep(k);
+      renderKeypad('idle');
+      if (S.keypadVal.length === 4) {
+        setTimeout(submitKeypadCode, 170);
+      }
+    }
+  }
+
+  function openEnding() {
+    hideAllModals();
+    $('#statTime').textContent = formatTime(S.elapsedSec);
+    $('#statHints').textContent = String(S.hintsUsed);
+    $('#endingModal').classList.remove('hidden');
+  }
+
+  /* ---------- Contextual Hint System ---------- */
+  function giveHint() {
+    audio.init();
+    audio.click();
+    S.hintsUsed += 1;
+    let msg;
+    if (!S.hasKey) {
+      msg = 'Hint: Look closely at the pull-chain hanging from the amber banker\'s lamp.';
+    } else if (!S.cabinetOpen) {
+      msg = 'Hint: Select the Brass Key in the inventory tray, then click the padlocked tape cabinet under the desk.';
+    } else if (!S.powerOn) {
+      msg = 'Hint: Select the Glass Fuse and click the dead breaker box on the wall between the window and clock.';
+    } else if (!S.tapePlayed) {
+      msg = 'Hint: Select Master Tape and load it into the reel-to-reel deck on the right side of the desk.';
+    } else if (!S.doorOpen) {
+      msg = 'Hint: Sign-off order — stopped clock (3), VU needle peak (6), gold vinyl count (1), neon sign outside (9).';
+    } else {
+      msg = 'You are free to leave Studio B.';
+    }
+    say(msg);
+  }
+
+  /* ---------- Timer ---------- */
+  function startTimer() {
+    if (timerHandle) return;
+    timerHandle = setInterval(() => {
+      if (S.started && !S.doorOpen) {
+        S.elapsedSec += 1;
+        $('#timer').textContent = formatTime(S.elapsedSec);
+      }
+    }, 1000);
+  }
+
+  function stopTimer() {
+    if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
+  }
+
+  function resetGame() {
+    if (endingTimer) { clearTimeout(endingTimer); endingTimer = null; }
+    stopTimer();
+    hideAllModals();
+    document.body.dataset.static = 'false';
+    S = freshState();
+    S.started = true;
+    $('#openingModal').classList.add('hidden');
+    startTimer();
+    render();
+    audio.click();
+  }
+
+  /* ---------- Event Binding ---------- */
+  buildSceneDetails();
+  buildKeypadGrid();
+
+  // Hotspots click + keyboard
+  const hoverLabel = $('#hoverLabel');
+  const stage = $('#stage');
+
+  document.querySelectorAll('.hotspot').forEach(node => {
+    const trigger = () => {
+      if (!S.started) return;
+      audio.init();
+      const fn = actions[node.dataset.action];
+      if (fn) fn();
+    };
+    node.addEventListener('click', trigger);
+    node.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        trigger();
+      }
+    });
+    node.addEventListener('mouseenter', () => {
+      hoverLabel.textContent = node.dataset.label || '';
+      hoverLabel.classList.add('show');
+    });
+    node.addEventListener('mousemove', e => {
+      const rect = stage.getBoundingClientRect();
+      hoverLabel.style.left = `${e.clientX - rect.left}px`;
+      hoverLabel.style.top = `${e.clientY - rect.top}px`;
+    });
+    node.addEventListener('mouseleave', () => hoverLabel.classList.remove('show'));
+  });
+
+  // HUD buttons
+  $('#startBtn').addEventListener('click', () => {
+    audio.init();
+    audio.click();
+    S.started = true;
+    $('#openingModal').classList.add('hidden');
+    startTimer();
+    say(COPY.lampIdle, 'Look around Studio B. Something glints on the banker\'s lamp pull-chain.');
+  });
+
+  $('#hintBtn').addEventListener('click', giveHint);
+
+  $('#soundBtn').addEventListener('click', () => {
+    audio.enabled = !audio.enabled;
+    audio.init();
+    audio.syncAmbience();
+    if (audio.enabled) audio.click();
+    render();
+  });
+
+  $('#resetBtn').addEventListener('click', () => {
+    audio.init();
+    audio.click();
+    showInspect({
+      eyebrow: 'CONFIRM RESET',
+      title: 'RESTART STUDIO B?',
+      body: 'All unlocked locks and collected items will be cleared.',
+      actions: [{ label: 'Restart', cls: 'primary', onClick: resetGame }]
+    });
+  });
+
+  $('#keypadCloseBtn').addEventListener('click', () => {
+    audio.init();
+    audio.click();
+    $('#keypadModal').classList.add('hidden');
+  });
+
+  $('#viewRoomBtn').addEventListener('click', () => {
+    audio.init();
+    audio.click();
+    $('#endingModal').classList.add('hidden');
+    say('— SIGNAL LOST — Click the open steel door anytime to revisit the ending.');
+  });
+
+  $('#playAgainBtn').addEventListener('click', () => {
+    audio.init();
+    resetGame();
+  });
+
+  // Clicking modal backdrop closes inspect/keypad modals cleanly
+  ['#inspectModal', '#keypadModal'].forEach(sel => {
+    $(sel).addEventListener('click', e => {
+      if (e.target.matches(sel)) {
+        audio.init();
+        audio.click();
+        $(sel).classList.add('hidden');
+      }
+    });
+  });
+
+  // Global keyboard shortcuts
+  window.addEventListener('keydown', e => {
+    if (!$('#keypadModal').classList.contains('hidden')) {
+      if (/^\d$/.test(e.key)) { audio.init(); pressKeypad(e.key); }
+      else if (e.key === 'Backspace') { e.preventDefault(); audio.init(); pressKeypad('⌫'); }
+      else if (e.key === 'Delete' || e.key.toLowerCase() === 'c') { audio.init(); pressKeypad('CLR'); }
+      else if (e.key === 'Enter') { e.preventDefault(); audio.init(); if (!S.keypadLocked) submitKeypadCode(); }
+      else if (e.key === 'Escape') { $('#keypadModal').classList.add('hidden'); }
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (!$('#inspectModal').classList.contains('hidden')) {
+        $('#inspectModal').classList.add('hidden');
+      } else if (S.selected) {
+        S.selected = null;
+        renderInventory();
+        document.body.dataset.selectedItem = 'false';
+      }
+    } else if (e.key.toLowerCase() === 'h' && S.started && $('#openingModal').classList.contains('hidden')) {
+      giveHint();
+    } else if (e.key.toLowerCase() === 'm') {
+      audio.enabled = !audio.enabled;
+      audio.init();
+      audio.syncAmbience();
+      render();
+    }
+  });
+
+  /* ---------- Deterministic ?shot= Support (optional, for clean capture) ---------- */
+  const shot = new URLSearchParams(location.search).get('shot');
+  if (shot === 'room') {
+    document.body.dataset.static = 'true';
+    S.started = true;
+    $('#openingModal').classList.add('hidden');
+    say('W-NUL 88.3 FM — Studio B. Click the amber lamp, inspect clues, and find a way off the air.');
+  } else if (shot === 'powered') {
+    document.body.dataset.static = 'true';
+    S = { ...freshState(), started: true, hasKey: true, keyUsed: true, cabinetOpen: true, hasFuse: true, fuseUsed: true, powerOn: true, hasTape: true, tapeLoaded: true, tapePlayed: true, elapsedSec: 128 };
+    $('#openingModal').classList.add('hidden');
+    say(COPY.deckPlay);
+    showInspect({
+      eyebrow: 'LOOP #04 — DO NOT ERASE',
+      title: 'SIGN-OFF PROTOCOL',
+      dock: 'dock-bottom-left',
+      extraHtml: `
+        <div class="clue-sequence">
+          <span class="clue-chip">1. HOUR WE FROZE</span>
+          <span class="clue-arrow">→</span>
+          <span class="clue-chip">2. NEEDLE'S PEAK</span>
+          <span class="clue-arrow">→</span>
+          <span class="clue-chip">3. LAST GOLD SPIN</span>
+          <span class="clue-arrow">→</span>
+          <span class="clue-chip">4. ONLY LIGHT OUTSIDE</span>
+        </div>`,
+      body: COPY.deckPlay
+    });
+  } else if (shot === 'keypad') {
+    document.body.dataset.static = 'true';
+    S = { ...freshState(), started: true, hasKey: true, keyUsed: true, cabinetOpen: true, hasFuse: true, fuseUsed: true, powerOn: true, hasTape: true, tapeLoaded: true, tapePlayed: true, elapsedSec: 194, keypadVal: '361' };
+    $('#openingModal').classList.add('hidden');
+    say(COPY.doorLocked);
+    renderKeypad('idle');
+    $('#keypadModal').classList.remove('hidden');
+  } else if (shot === 'ending') {
+    document.body.dataset.static = 'true';
+    S = { ...freshState(), started: true, hasKey: true, keyUsed: true, cabinetOpen: true, hasFuse: true, fuseUsed: true, powerOn: true, hasTape: true, tapeLoaded: true, tapePlayed: true, doorOpen: true, elapsedSec: 263 };
+    $('#openingModal').classList.add('hidden');
+    say(COPY.doorRight);
+    openEnding();
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
